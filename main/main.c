@@ -87,7 +87,11 @@
 
 // Anzeige
 #define DISPLAY_PERIOD_MS   50    // Takt der Anzeige-Schleife
-#define PASSWORD_STEP_MS    1000  // so lange ist jeweils eine LED weiß
+#define PASSWORD_BLINK_MS     300   // Passwort: weißes Blinken (Gruppennummer), an
+#define PASSWORD_BLINK_GAP_MS 300   // Passwort: weißes Blinken, aus
+#define PASSWORD_PAUSE_MS     1000  // Passwort: Pause vor und nach den Buchstaben einer Gruppe
+#define PASSWORD_LETTER_MS    1000  // Passwort: Farbimpuls je Buchstabe
+#define PASSWORD_GAP_MS       500   // Passwort: dunkle Pause nach jedem Buchstaben
 #define GREEN_FLASH_MS      2000  // grünes Signal nach erfolgreicher Verbindung
 #define TWINKLE_MIN_FADE_MS 1000  // kürzeste Ein-/Ausblendzeit einer LED
 #define TWINKLE_MAX_FADE_MS 4000  // längste Ein-/Ausblendzeit einer LED
@@ -97,8 +101,6 @@
 #define DISPLAY_TASK_PRIO   5
 #define RESTART_TASK_STACK  2048
 
-// Jeder Passwort-Buchstabe braucht eine eigene LED
-_Static_assert(LED_CONFIG_COUNT_MIN >= LED_PASSWORD_LEN, "zu wenige LEDs für das Passwort");
 _Static_assert(LED_COUNT_DEFAULT >= LED_CONFIG_COUNT_MIN && LED_COUNT_DEFAULT <= LED_CONFIG_COUNT_MAX,
                "LED_COUNT_DEFAULT außerhalb des erlaubten Bereichs");
 _Static_assert((LED_GPIO_ALLOWED & G(LED_GPIO_DEFAULT)) != 0, "LED_GPIO_DEFAULT nicht wählbar");
@@ -233,8 +235,8 @@ static void sync_palette(led_palette_t *local, uint32_t *version)
     xSemaphoreGive(s_palette_lock);
 }
 
-// AP-Modus: ohne verbundenes Gerät Passwort zeigen (eine LED nach der anderen
-// kurz weiß), sonst Funkeln; nach der ersten Palette per Bluetooth immer Funkeln.
+// AP-Modus: ohne verbundenes Gerät Passwort zeigen (alle LEDs blinken die
+// Buchstaben nacheinander, in Gruppen), sonst Funkeln; nach der ersten Palette per Bluetooth immer Funkeln.
 // ESP-NOW-Empfänger: im Einstellungsfenster wie AP-Modus, danach blau
 // pulsierend, solange das Gateway gesucht wird, sonst Funkeln.
 // Client-Modus: kurz grün, dann Funkeln; nach STA_FALLBACK_MS ohne
@@ -262,8 +264,14 @@ static void display_task(void *arg)
     for (size_t i = 0; i < count; i++) {
         led_twinkle_start(&twinkle[i], &twinkle_cfg);
     }
-    size_t highlight = 0;
-    uint32_t highlight_ms = 0;
+    const led_password_timing_t password_timing = {
+        .blink_ms = PASSWORD_BLINK_MS,
+        .blink_gap_ms = PASSWORD_BLINK_GAP_MS,
+        .pause_ms = PASSWORD_PAUSE_MS,
+        .letter_ms = PASSWORD_LETTER_MS,
+        .gap_ms = PASSWORD_GAP_MS,
+    };
+    uint32_t password_started_ms = 0;
     bool showing_password = false;
     bool showing_off = false;  // Strip ist bereits ganz dunkel
     bool palette_was_off = false;  // Funkel-Zyklen laufen noch mit Schwarz
@@ -286,20 +294,13 @@ static void display_task(void *arg)
         bool send = true;
         bool off = false;  // Palette "aus" wird gezeigt
         if (show_password) {
-            // Beim Wechsel zur Passwort-Anzeige wieder bei LED 0 beginnen
+            // Beim Wechsel zur Passwort-Anzeige wieder mit Gruppe 1 beginnen
             if (!showing_password) {
                 showing_password = true;
-                highlight = 0;
-                highlight_ms = 0;
+                password_started_ms = now_ms();
             }
-            // Passwort auf den ersten LED_PASSWORD_LEN LEDs, die übrigen aus
-            memset(colors, 0, sizeof(colors));
-            led_password_frame(s_ap_password, highlight, LED_MAX_BRIGHTNESS, colors);
-            highlight_ms += DISPLAY_PERIOD_MS;
-            if (highlight_ms >= PASSWORD_STEP_MS) {
-                highlight_ms = 0;
-                highlight = (highlight + 1) % LED_PASSWORD_LEN;
-            }
+            fill(colors, count, led_password_color_at(s_ap_password, now_ms() - password_started_ms,
+                                                      &password_timing));
         } else if (show_green) {
             fill(colors, count, (led_color_t){.r = 0, .g = 255, .b = 0});
         } else if (show_search) {

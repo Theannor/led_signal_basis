@@ -41,14 +41,68 @@ static led_color_t color_for_letter(char c)
     }
 }
 
-void led_password_frame(const char *pw, size_t highlight, uint8_t brightness, led_color_t *out)
+// Dauer des weißen Blinkens vor Gruppe group (ab 0), ohne anschließende Pause
+static uint32_t blinks_ms(size_t group, const led_password_timing_t *timing)
 {
-    if (pw == NULL || out == NULL) {
-        return;
+    return (uint32_t)(group + 1) * (timing->blink_ms + timing->blink_gap_ms);
+}
+
+// Dauer der Buchstaben einer Gruppe samt Pausen dazwischen
+static uint32_t letters_ms(const led_password_timing_t *timing)
+{
+    return LED_PASSWORD_GROUP_LEN * (timing->letter_ms + timing->gap_ms);
+}
+
+// Gesamtdauer der Gruppe group (ab 0)
+static uint32_t group_ms(size_t group, const led_password_timing_t *timing)
+{
+    return blinks_ms(group, timing) + timing->pause_ms + letters_ms(timing) + timing->pause_ms;
+}
+
+uint32_t led_password_cycle_ms(const led_password_timing_t *timing)
+{
+    if (timing == NULL) {
+        return 0;
     }
-    const led_color_t white = {.r = 255, .g = 255, .b = 255};
-    for (size_t i = 0; i < LED_PASSWORD_LEN; i++) {
-        led_color_t c = (i == highlight) ? white : color_for_letter(pw[i]);
-        out[i] = led_color_scale(c, brightness);
+    uint32_t total = 0;
+    for (size_t group = 0; group < LED_PASSWORD_GROUPS; group++) {
+        total += group_ms(group, timing);
     }
+    return total;
+}
+
+led_color_t led_password_color_at(const char *pw, uint32_t elapsed_ms,
+                                  const led_password_timing_t *timing)
+{
+    const led_color_t black = {.r = 0, .g = 0, .b = 0};
+    // Jeder Abschnitt muss sichtbar sein, sonst ist das Passwort nicht lesbar
+    if (!led_password_is_valid(pw) || timing == NULL || timing->blink_ms == 0 ||
+        timing->blink_gap_ms == 0 || timing->pause_ms == 0 || timing->letter_ms == 0 ||
+        timing->gap_ms == 0) {
+        return black;
+    }
+    uint32_t t = elapsed_ms % led_password_cycle_ms(timing);
+    size_t group = 0;
+    while (t >= group_ms(group, timing)) {
+        t -= group_ms(group, timing);
+        group++;
+    }
+
+    // Gruppennummer: weißes Blinken
+    if (t < blinks_ms(group, timing)) {
+        bool on = t % (timing->blink_ms + timing->blink_gap_ms) < timing->blink_ms;
+        return on ? (led_color_t){.r = 255, .g = 255, .b = 255} : black;
+    }
+    t -= blinks_ms(group, timing);
+    if (t < timing->pause_ms) {
+        return black;
+    }
+    t -= timing->pause_ms;
+
+    // Buchstaben der Gruppe, danach Pause
+    uint32_t step_ms = timing->letter_ms + timing->gap_ms;
+    if (t >= letters_ms(timing) || t % step_ms >= timing->letter_ms) {
+        return black;
+    }
+    return color_for_letter(pw[group * LED_PASSWORD_GROUP_LEN + t / step_ms]);
 }

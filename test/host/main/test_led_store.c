@@ -97,7 +97,7 @@ static void test_save_rejects_invalid(void)
 {
     led_config_t cfg = {.gpio = 5, .count = 20};
     TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, led_store_save(&cfg, MASK));
-    cfg = (led_config_t){.gpio = 4, .count = 15};
+    cfg = (led_config_t){.gpio = 4, .count = 0};
     TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, led_store_save(&cfg, MASK));
     TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, led_store_save(NULL, MASK));
 }

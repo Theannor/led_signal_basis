@@ -247,7 +247,7 @@ static void test_page_english(void)
     TEST_ASSERT_NOT_NULL(strstr(buf, "Own MAC: aa:bb:cc:dd:ee:ff. At most 10 receivers."));
     TEST_ASSERT_NOT_NULL(strstr(buf, "for 60 s;"));
     TEST_ASSERT_GREATER_THAN(0, render_full(buf, sizeof(buf), WEB_LANG_EN, WEB_SETTINGS_LED));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "16 to 25 LEDs."));
+    TEST_ASSERT_NOT_NULL(strstr(buf, "1 to 25 LEDs."));
     TEST_ASSERT_NULL(strstr(buf, "Speichern"));
 }
 
@@ -265,7 +265,7 @@ static void test_page_german_default(void)
     TEST_ASSERT_GREATER_THAN(0, render_full(buf, sizeof(buf), WEB_LANG_DE, WEB_SETTINGS_ESPNOW));
     TEST_ASSERT_NOT_NULL(strstr(buf, "Eigene MAC: aa:bb:cc:dd:ee:ff. Höchstens 10 Empfänger."));
     TEST_ASSERT_GREATER_THAN(0, render_full(buf, sizeof(buf), WEB_LANG_DE, WEB_SETTINGS_LED));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "16 bis 25 LEDs."));
+    TEST_ASSERT_NOT_NULL(strstr(buf, "1 bis 25 LEDs."));
 }
 
 static void test_page_lang_switch(void)

@@ -11,7 +11,7 @@ Part of the LED signal project:
 
 At boot the ESP tries to join your Wi-Fi as a client. If that works, the strip
 flashes green and then **twinkles** (see below). If not, the ESP opens its
-own access point and shows the password on the strip. In both modes a small
+own access point and blinks the password on the strip. In both modes a small
 web site lets you set the Wi-Fi to join and the twinkle colors. The colors can
 also be set over **Bluetooth LE** (see below). Several strips can be linked
 with **ESP-NOW**: one gateway forwards its colors to receivers (see below).
@@ -159,9 +159,8 @@ The **LED-Strip** subpage sets the data pin and the number of LEDs. It is
 shown in every mode, also on ESP-NOW receivers. The pin is picked from a list
 of pins that are safe to use: ESP32-C3 GPIO 0, 1, 3–7, 10 (no strapping, flash,
 USB or UART pins) and classic ESP32 GPIO 4, 13, 14, 16–19, 21–23, 25–27, 32, 33.
-The number of LEDs is 16–25: the password needs one LED per letter, and more
-LEDs need more current than USB can supply. Both values take effect after the
-restart. The password is shown on the first 16 LEDs; the rest stay dark.
+The number of LEDs is 1–25; more LEDs need more current than USB can supply.
+Both values take effect after the restart.
 
 Spaces at the start or end of SSID and hostname are removed when saving
 (phone keyboards often add one). The password is saved exactly as typed.
@@ -295,12 +294,21 @@ Notes:
 
 **Reading the password from the strip** (while no device is connected):
 
-- Every LED stands for one letter: red = `r`, green = `g`, blue = `b`.
-- To show the order, one LED at a time turns white for 1 second, starting at
-  the first LED of the strip. The white LED walks to the end, then starts over.
-- So the first LED that turns white is the first letter.
+The password is blinked one letter at a time, in 4 groups of 4 letters. All LEDs
+show the same color, so it works with any number of LEDs, even a single one.
+Each group is shown like this:
 
-Example: red, red, blue, green, … → password `rrbg…`
+1. Short **white** blinks (0.3 seconds each) give the number of the group: one
+   blink for group 1, up to four blinks for group 4.
+2. After a pause come 4 color pulses of 1 second each, one per letter:
+   red = `r`, green = `g`, blue = `b`. A dark gap (0.5 seconds) follows every
+   pulse, so repeated letters can be told apart.
+3. A longer pause ends the group.
+
+After group 4 it starts over with group 1. One pass takes 38 seconds. If you
+miss a group, just wait for its number to come round again.
+
+Example: 1 × white, red, red, blue, green, 2 × white, … → password `rrbg…`
 
 As soon as a device has joined, the strip twinkles. When the last device
 leaves, the password is shown again.
@@ -316,7 +324,7 @@ the next restart (see [Bluetooth](#bluetooth)).
 - ESP32-C3 (e.g. SuperMini) with built-in USB (`/dev/ttyACM0`), or a classic ESP32
   (e.g. D1 mini, USB-serial chip, usually `/dev/ttyUSB0`); 4 MB flash, 1.5 MB app partition
   (`partitions_singleapp_large.csv`; NVS keeps its place, so settings survive the switch)
-- WS2812B strip with 16–25 LEDs, GRB color order. By default 16 LEDs with data on
+- WS2812B strip with 1–25 LEDs, GRB color order. By default 16 LEDs with data on
   GPIO10 (classic ESP32: GPIO21); pin and count can be changed on the web site
 - A classic ESP32 works too (separate build, see "Build and flash")
 - The strip is powered over USB, so brightness is capped at 25/255

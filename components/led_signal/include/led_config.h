@@ -9,9 +9,9 @@
 extern "C" {
 #endif
 
-// Erlaubte Anzahl LEDs: mindestens eine LED pro Passwort-Buchstabe (16),
-// höchstens so viele, wie die USB-Versorgung sicher schafft
-#define LED_CONFIG_COUNT_MIN  16
+// Erlaubte Anzahl LEDs: mindestens eine (das Passwort wird zeitlich
+// angezeigt und braucht nur eine LED), höchstens so viele, wie die USB-Versorgung sicher schafft
+#define LED_CONFIG_COUNT_MIN  1
 #define LED_CONFIG_COUNT_MAX  25
 
 // Bit n in einer GPIO-Maske

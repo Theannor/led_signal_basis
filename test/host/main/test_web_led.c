@@ -154,7 +154,7 @@ static void test_render_led_card_only_with_mask(void)
     TEST_ASSERT_NOT_NULL(strstr(buf, "<option value=\"10\">GPIO 10</option>"));
     TEST_ASSERT_NOT_NULL(strstr(buf, "<option value=\"21\" selected>GPIO 21</option>"));
     TEST_ASSERT_NULL(strstr(buf, "value=\"5\""));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "name=\"led_count\" min=\"16\" max=\"25\" value=\"20\""));
+    TEST_ASSERT_NOT_NULL(strstr(buf, "name=\"led_count\" min=\"1\" max=\"25\" value=\"20\""));
     TEST_ASSERT_NOT_NULL(strstr(buf, "</main></body></html>"));
 
     info.led_gpio_mask = 0;
@@ -218,7 +218,7 @@ static void test_post_led_rejects_invalid(void)
     start_server();
     post_led("led_gpio=5&led_count=20");    // GPIO nicht in der Liste
     TEST_ASSERT_EQUAL_STRING("400 Bad Request", s_status);
-    post_led("led_gpio=10&led_count=15");   // zu wenige
+    post_led("led_gpio=10&led_count=0");   // zu wenige
     TEST_ASSERT_EQUAL_STRING("400 Bad Request", s_status);
     post_led("led_gpio=10&led_count=26");   // zu viele
     TEST_ASSERT_EQUAL_STRING("400 Bad Request", s_status);
