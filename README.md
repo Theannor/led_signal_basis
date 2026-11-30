@@ -31,8 +31,11 @@ it over USB. Every release has two files per chip:
 - **`-full.bin`** holds the bootloader, partition table and app in one file. It
   **erases all settings** (Wi-Fi, colors, Bluetooth name, ESP-NOW, LED pin;
   the access point gets a new password). Use it for a new board.
-- **`-app.bin`** replaces only the firmware; all settings stay. Use it to
-  update a board that already runs `led_signal_basis`.
+- **`-app.bin`** replaces only the firmware; all settings stay. It contains
+  **no bootloader and no partition table**, so it only works at `0x10000` and only
+  on a board that was set up with a `-full.bin` (2026.1 or newer). On any other
+  board (new, erased, other firmware, an older self-built version) flash `-full.bin`
+  once; see [The board does not boot after an update](#the-board-does-not-boot-after-an-update).
 
 `SHA256SUMS` lists the checksums of all files (`sha256sum -c SHA256SUMS`).
 
@@ -43,7 +46,8 @@ it over USB. Every release has two files per chip:
 2. Click **Connect** and pick the board's serial port. If no port shows up or the
    connection fails, hold the board's **BOOT** button while plugging it in.
 3. Under *Flash Address* enter `0x0` (full image) or `0x10000` (app image),
-   choose the file and click **Program**.
+   choose the file and click **Program**. Never use `0x0` for an app image: it
+   overwrites the bootloader.
 4. When it's done, press **RESET** or unplug and plug the board back in.
 
 **Option B: on the command line** with [esptool](https://docs.espressif.com/projects/esptool/)
@@ -52,7 +56,7 @@ it over USB. Every release has two files per chip:
 ```sh
 # First install (erases settings)
 esptool --chip esp32c3 --port /dev/ttyACM0 write-flash 0x0 led_signal_basis-<version>-esp32c3-full.bin
-# Update (keeps settings)
+# Update (keeps settings; never write -app.bin to 0x0)
 esptool --chip esp32c3 --port /dev/ttyACM0 write-flash 0x10000 led_signal_basis-<version>-esp32c3-app.bin
 ```
 
@@ -66,6 +70,21 @@ ESP32); another pin can be set on the web site later (see [Hardware](#hardware))
 After the first install, the board opens its own access point and shows the
 password on the strip; [Access point](#access-point) explains how to set up
 your Wi-Fi from there.
+
+### The board does not boot after an update
+
+The board restarts over and over after flashing `-app.bin`. The serial log
+(115200 baud) shows the reason:
+
+| Serial log | Cause |
+|------------|-------|
+| `Image length … doesn't fit in partition length 1048576` and `No bootable app partitions in the partition table` | The board still has a partition table with a 1 MiB app partition (ESP-IDF's default, e.g. from an older self-built version). The app is larger. |
+| `invalid header: 0xffffffff`, repeated | There is no bootloader: the board is new or was erased. |
+| `invalid header: …` (another value), repeated | The bootloader was overwritten, e.g. by `-app.bin` written to `0x0`. |
+
+In all cases, flash the matching `-full.bin` to `0x0`. This **erases all settings**.
+After that, updates with `-app.bin` work. The messages were observed on a classic
+ESP32; on the ESP32-C3 the wording can differ.
 
 ## Network modes
 
