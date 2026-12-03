@@ -17,6 +17,9 @@ also be set over **Bluetooth LE** (see below). Several strips can be linked
 with **ESP-NOW**: one gateway forwards its colors to receivers (see below).
 Brightness is capped at 25/255.
 
+A step-by-step Wi-Fi setup guide for non-technical users, in German and
+English, is in [docs/](docs/README.md).
+
 ## Install a release on the ESP32
 
 No ESP-IDF needed: download the firmware from the
