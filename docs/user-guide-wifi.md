@@ -238,3 +238,18 @@ about 2 minutes and opens its own Wi-Fi again. Then set it up again from
 
 **Good to know:** Anyone on the same Wi-Fi can open the lamp's page and change
 the settings. There is no login.
+
+## New versions
+
+The latest version of this guide and new versions of the lamp's software are
+available here:
+
+**<https://github.com/Theannor/led_signal_basis/releases>**
+
+You can see which version your lamp has on its page under **Status** (line
+**Version**). Installing new software needs a computer with a USB cable and
+some technical skill. How to do it is described here:
+
+**<https://github.com/Theannor/led_signal_basis#install-a-release-on-the-esp32>**
+
+If in doubt, ask the person you got the lamp from.

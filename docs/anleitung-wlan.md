@@ -248,3 +248,20 @@ Nichts zu tun: Findet die LED-Lampe Ihr WLAN nicht mehr, startet sie nach etwa
 
 **Gut zu wissen:** Jeder, der im selben WLAN ist, kann die Seite der LED-Lampe
 öffnen und die Einstellungen ändern. Es gibt keine Anmeldung.
+
+## Neue Versionen
+
+Die neueste Fassung dieser Anleitung und neue Versionen der Software für die
+LED-Lampe finden Sie hier:
+
+**<https://github.com/Theannor/led_signal_basis/releases>**
+
+Welche Version Ihre LED-Lampe hat, sehen Sie auf ihrer Seite unter **Status**
+(Zeile **Version**). Das Aufspielen einer neuen Software braucht einen Computer
+mit USB-Kabel und etwas technisches Geschick. Wie das geht, steht (auf
+Englisch) hier:
+
+**<https://github.com/Theannor/led_signal_basis#install-a-release-on-the-esp32>**
+
+Im Zweifel fragen Sie die Person, von der Sie die
+LED-Lampe bekommen haben.
