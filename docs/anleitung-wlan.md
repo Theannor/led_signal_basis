@@ -9,7 +9,7 @@ Technisches Vorwissen brauchen Sie nicht.
 ## Ihre Angaben
 
 | Angabe | Wert |
-|--------|------|
+|:-------|------|
 | **Anzahl LEDs** (wird vor der Auslieferung eingetragen) | ________ |
 | **Hostname** (wählen Sie in Schritt 5; ohne Änderung: `led-signal-basis`) | ________ |
 
@@ -52,7 +52,7 @@ Das Passwort besteht aus **16 Buchstaben**, und jeder Buchstabe ist entweder
 **r**, **g** oder **b**:
 
 | Farbe an der LED-Lampe | Buchstabe |
-|---------------|-----------|
+|:--------------|-----------|
 | 🔴 Rot        | **r**     |
 | 🟢 Grün       | **g**     |
 | 🔵 Blau       | **b**     |

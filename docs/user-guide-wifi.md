@@ -8,7 +8,7 @@ time and then put it on your home Wi-Fi. No technical knowledge needed.
 ## Your details
 
 | Detail | Value |
-|--------|-------|
+|:-------|-------|
 | **Number of LEDs** (filled in before delivery) | ________ |
 | **Hostname** (you choose it in step 5; unchanged: `led-signal-basis`) | ________ |
 
@@ -48,7 +48,7 @@ and in colors together**: the lamp is showing you its password.
 The password has **16 letters**, and each letter is **r**, **g** or **b**:
 
 | Color on the lamp | Letter |
-|-------------------|--------|
+|:------------------|--------|
 | 🔴 Red            | **r**  |
 | 🟢 Green          | **g**  |
 | 🔵 Blue           | **b**  |
