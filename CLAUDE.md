@@ -28,7 +28,15 @@ Firmware for a WS2812B LED signal lamp, built with ESP-IDF.
 - Own mocks live in `test/host/components/` (led_strip, nvs_flash, esp_wifi, mdns,
   esp_http_server). Do not use
   `$IDF_PATH/tools/mocks/esp_wifi` or `lwip`: lwip's mock does not build on this host
-- Known: the root build shows 5 CMake warnings from ESP-IDF's esp_wifi/wpa_supplicant; not ours
+- Known build warnings (not ours, do not "fix" in our code):
+  - 5 CMake warnings from ESP-IDF's `component_validation.cmake` about
+    esp_wifi/wpa_supplicant sharing private include folders
+  - 1 CMake warning "Policy CMP0225 is not set" from `ExternalProject_Add(bootloader)`
+    (CMake ≥ 4.5 with ESP-IDF v6.1; harmless, the bootloader has no install step;
+    not fixed in ESP-IDF v6.1.1, release/v6.1, release/v6.2 or master as of 2026-12-03)
+- Before every release: check whether these known warnings still appear
+  (`idf.py reconfigure build`, both chips). Remove any exception from this list
+  that no longer occurs.
 
 ## Rules for Claude
 - Ask for the target before the build
