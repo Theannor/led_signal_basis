@@ -7,3 +7,5 @@ include(${CMAKE_CURRENT_LIST_DIR}/tools/project_version.cmake)
 # Nur main und dessen Abhängigkeiten bauen
 idf_build_set_property(MINIMAL_BUILD ON)
 project(led_signal_basis)
+# Anleitungen aus docs/ als PDF (pandoc + typst, sonst übersprungen)
+include(${CMAKE_CURRENT_LIST_DIR}/tools/docs_pdf.cmake)
