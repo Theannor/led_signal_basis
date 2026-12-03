@@ -450,7 +450,9 @@ tag, run `idf.py reconfigure` (or a clean build) so the version is updated.
 
 ### Publishing a release on GitHub
 
-On a clean working tree with all tests passing (version `2026.1` as example):
+On a clean working tree with all tests passing, and with Pandoc and Typst
+installed for the user guides (see [User guides as PDF](#user-guides-as-pdf);
+version `2026.1` as example):
 
 ```sh
 git tag -a v2026.1 -m "Release 2026.1"
@@ -474,7 +476,9 @@ gh release create v2026.1 dist/* --title "2026.1" --generate-notes
 ```
 
 The build log must show `Projektversion (PEP 440): 2026.1`. With a `.devN` or
-`.dirty` version, the tree is not exactly on the tag. `dist/` is not committed.
+`.dirty` version, the tree is not exactly on the tag. It must also show
+`Anleitungen als PDF: …/build/docs`; `Anleitungen als PDF: übersprungen` means
+Pandoc or Typst is missing and the release would have no user guides. `dist/` is not committed.
 Instead of `gh`, the release can also be created on the GitHub web page
 (*Releases → Draft a new release*, choose the tag, attach the files from `dist/`).
 
