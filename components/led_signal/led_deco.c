@@ -29,25 +29,32 @@
 #define STAR_FADE_MIN_MS   2000   // Auf- und Abblenden eines Sterns (je)
 #define STAR_FADE_MAX_MS   4000
 
-// Bunte Lichterkette: vier Farbgruppen atmen um eine Viertelperiode versetzt
+// Bunte Lichterkette: Farbe nach Höhe + Gruppe (schräge Streifen), die vier
+// Farben atmen um eine Viertelperiode versetzt
 #define STRING_PERIOD_MS   8000
 #define STRING_LEVEL_MIN   153    // nie dunkler als 60 %
 
-// Rot-Gold-Grün: Dauer eines Übergangs zwischen zwei Farben
+// Rot-Gold-Grün: Dauer eines Übergangs zwischen zwei Farben; oben läuft der
+// Wechsel so viel später als unten, er steigt also langsam nach oben
 #define FADE_STEP_MS       20000
+#define FADE_RISE_MS       5000
 
-// Schneefall: Flocke von der letzten zur ersten LED
+// Schneefall: in jeder Gruppe eine Flocke von oben nach unten
 #define SNOW_BASE_LEVEL    70     // Helligkeit des Grundtons
 #define SNOW_STEP_MS       400    // Zeit von einer LED zur nächsten
 #define SNOW_TAIL_MS       1200   // Nachleuchten hinter der Flocke
-#define SNOW_PAUSE_MIN_MS  2000   // Pause bis zur nächsten Flocke
-#define SNOW_PAUSE_MAX_MS  6000
+#define SNOW_PAUSE_MIN_MS  3000   // Pause bis zur nächsten Flocke derselben Gruppe
+#define SNOW_PAUSE_MAX_MS  9000
 
 // Kaminglut
 #define EMBER_LEVEL_MIN    90
 #define EMBER_LEVEL_MAX    255
 #define EMBER_DUR_MIN_MS   600
 #define EMBER_DUR_MAX_MS   2000
+#define EMBER_TOP_DIM      100    // oben so viel dunkler und röter (von 255)
+
+// Gruppen
+#define DEFAULT_GROUPS     4
 
 static const led_color_t STRING_COLORS[] = {RED_COLOR, GREEN_COLOR, GOLD_COLOR, BLUE_COLOR};
 #define STRING_GROUPS (sizeof(STRING_COLORS) / sizeof(STRING_COLORS[0]))
@@ -55,6 +62,15 @@ static const led_color_t STRING_COLORS[] = {RED_COLOR, GREEN_COLOR, GOLD_COLOR, 
 // Farbfolge Rot -> Gold -> Grün -> Gold -> Rot
 static const led_color_t FADE_COLORS[] = {RED_COLOR, GOLD_COLOR, GREEN_COLOR, GOLD_COLOR};
 #define FADE_STOPS (sizeof(FADE_COLORS) / sizeof(FADE_COLORS[0]))
+
+// Höhe einer LED auf 0 (unten) .. 255 (oben); eine Gruppe aus einer LED gilt als unten
+static uint8_t height_level(const led_deco_t *d, size_t i)
+{
+    if (d->length[i] <= 1) {
+        return 0;
+    }
+    return (uint8_t)(d->height[i] * 255u / (d->length[i] - 1u));
+}
 
 // Zufallszahl in lo..hi (einschließlich)
 static uint32_t rand_range(led_deco_t *d, uint32_t lo, uint32_t hi)
@@ -143,6 +159,43 @@ static uint8_t snow_intensity(uint32_t flake_ms, size_t k)
     return 0;
 }
 
+size_t led_deco_group_count(size_t count)
+{
+    bool by3 = count % 3 == 0;
+    bool by4 = count % 4 == 0;
+    bool by5 = count % 5 == 0;
+    if (by3 && !by4 && !by5) {
+        return 3;
+    }
+    if (by5 && !by3 && !by4) {
+        return 5;
+    }
+    return DEFAULT_GROUPS;
+}
+
+void led_deco_position(size_t count, size_t index, uint8_t *group, uint8_t *height, uint8_t *length)
+{
+    size_t groups = led_deco_group_count(count);
+    size_t base = count / groups;
+    size_t extra = count % groups;  // so viele Gruppen haben eine LED mehr
+    size_t g = 0;
+    size_t first = 0;  // erste LED der Gruppe g
+    while (g + 1 < groups) {
+        size_t len = base + (g < extra ? 1 : 0);
+        if (index < first + len) {
+            break;
+        }
+        first += len;
+        g++;
+    }
+    size_t len = base + (g < extra ? 1 : 0);
+    size_t pos = index - first;
+    *group = (uint8_t)g;
+    *length = (uint8_t)len;
+    // Gerade Gruppen von unten nach oben, ungerade von oben nach unten
+    *height = (uint8_t)(g % 2 == 0 ? pos : len - 1 - pos);
+}
+
 bool led_deco_boot_requested(uint32_t marker, bool software_reset)
 {
     return software_reset && marker == LED_DECO_BOOT_MARKER;
@@ -162,8 +215,15 @@ void led_deco_start(led_deco_t *d, led_deco_mode_t mode, size_t count, uint32_t 
     d->rand_fn = rand_fn;
     d->count = count > LED_CONFIG_COUNT_MAX ? LED_CONFIG_COUNT_MAX : count;
     d->t_ms = 0;
-    d->flake_ms = 0;
-    d->flake_pause_ms = 0;
+    d->groups = led_deco_group_count(d->count);
+    for (size_t g = 0; g < LED_DECO_MAX_GROUPS; g++) {
+        d->flake_ms[g] = 0;
+        // Erste Flocken der Gruppen zeitlich verteilt
+        d->flake_pause_ms[g] = (mode == LED_DECO_SNOW && g < d->groups) ? rand_range(d, 0, SNOW_PAUSE_MAX_MS) : 0;
+    }
+    for (size_t i = 0; i < d->count; i++) {
+        led_deco_position(d->count, i, &d->group[i], &d->height[i], &d->length[i]);
+    }
     for (size_t i = 0; i < d->count; i++) {
         switch (mode) {
         case LED_DECO_CANDLE:
@@ -209,38 +269,50 @@ void led_deco_update(led_deco_t *d, uint32_t dt_ms, uint8_t brightness, led_colo
 
     case LED_DECO_STRING:
         for (size_t i = 0; i < count; i++) {
-            size_t group = i % STRING_GROUPS;
-            uint32_t phase = d->t_ms + group * (STRING_PERIOD_MS / STRING_GROUPS);
+            // Nachbargruppe eine Farbe weiter: schräge Streifen um den Baum
+            size_t color = ((size_t)d->height[i] + d->group[i]) % STRING_GROUPS;
+            uint32_t phase = d->t_ms + color * (STRING_PERIOD_MS / STRING_GROUPS);
             uint8_t pulse = led_pulse_level(phase, STRING_PERIOD_MS);
             uint8_t level = (uint8_t)(STRING_LEVEL_MIN + (255 - STRING_LEVEL_MIN) * pulse / 255);
-            out[i] = dim(STRING_COLORS[group], level, brightness);
+            out[i] = dim(STRING_COLORS[color], level, brightness);
         }
         break;
 
     case LED_DECO_FADE: {
-        uint32_t step = (d->t_ms / FADE_STEP_MS) % FADE_STOPS;
-        uint8_t amount = (uint8_t)((d->t_ms % FADE_STEP_MS) * 255 / FADE_STEP_MS);
-        led_color_t color = led_color_mix(FADE_COLORS[step], FADE_COLORS[(step + 1) % FADE_STOPS], amount);
+        const uint32_t period = FADE_STEP_MS * FADE_STOPS;
         for (size_t i = 0; i < count; i++) {
+            // Oben läuft der Wechsel bis zu FADE_RISE_MS hinterher
+            uint32_t lag = (uint32_t)height_level(d, i) * FADE_RISE_MS / 255;
+            uint32_t t = (d->t_ms % period + period - lag) % period;
+            uint32_t step = t / FADE_STEP_MS;
+            uint8_t amount = (uint8_t)((t % FADE_STEP_MS) * 255 / FADE_STEP_MS);
+            led_color_t color = led_color_mix(FADE_COLORS[step], FADE_COLORS[(step + 1) % FADE_STOPS], amount);
             out[i] = led_color_scale(color, brightness);
         }
         break;
     }
 
     case LED_DECO_SNOW: {
-        if (d->flake_pause_ms > 0) {
-            d->flake_pause_ms = d->flake_pause_ms > dt_ms ? d->flake_pause_ms - dt_ms : 0;
-        } else {
-            d->flake_ms += dt_ms;
-            // Flocke ist unten angekommen und nachgeleuchtet -> Pause
-            if (d->flake_ms >= count * SNOW_STEP_MS + SNOW_TAIL_MS) {
-                d->flake_ms = 0;
-                d->flake_pause_ms = rand_range(d, SNOW_PAUSE_MIN_MS, SNOW_PAUSE_MAX_MS);
+        // Länge der Gruppe g: die ersten (count % groups) Gruppen haben eine LED mehr
+        for (size_t g = 0; g < d->groups; g++) {
+            size_t len = count / d->groups + (g < count % d->groups ? 1 : 0);
+            if (d->flake_pause_ms[g] > 0) {
+                d->flake_pause_ms[g] = d->flake_pause_ms[g] > dt_ms ? d->flake_pause_ms[g] - dt_ms : 0;
+            } else {
+                d->flake_ms[g] += dt_ms;
+                // Flocke ist unten angekommen und nachgeleuchtet -> Pause
+                if (d->flake_ms[g] >= len * SNOW_STEP_MS + SNOW_TAIL_MS) {
+                    d->flake_ms[g] = 0;
+                    d->flake_pause_ms[g] = rand_range(d, SNOW_PAUSE_MIN_MS, SNOW_PAUSE_MAX_MS);
+                }
             }
         }
         led_color_t base = led_color_scale(SNOW_BASE_COLOR, SNOW_BASE_LEVEL);
         for (size_t i = 0; i < count; i++) {
-            uint8_t amount = d->flake_pause_ms > 0 ? 0 : snow_intensity(d->flake_ms, count - 1 - i);
+            size_t g = d->group[i];
+            // Schritte von oben: oberste LED der Gruppe ist 0
+            size_t from_top = (size_t)d->length[i] - 1 - d->height[i];
+            uint8_t amount = d->flake_pause_ms[g] > 0 ? 0 : snow_intensity(d->flake_ms[g], from_top);
             out[i] = led_color_scale(led_color_mix(base, SNOW_FLAKE_COLOR, amount), brightness);
         }
         break;
@@ -251,8 +323,11 @@ void led_deco_update(led_deco_t *d, uint32_t dt_ms, uint8_t brightness, led_colo
         for (size_t i = 0; i < count; i++) {
             uint8_t level = wander_update(d, &d->wander[i], dt_ms, EMBER_LEVEL_MIN,
                                           EMBER_LEVEL_MAX, EMBER_DUR_MIN_MS, EMBER_DUR_MAX_MS);
-            // Je heller, desto mehr Orange
+            // Je heller, desto mehr Orange; nach oben dunkler und röter
             uint8_t amount = (uint8_t)((level - EMBER_LEVEL_MIN) * 255 / (EMBER_LEVEL_MAX - EMBER_LEVEL_MIN));
+            uint8_t top = (uint8_t)(255 - height_level(d, i) * EMBER_TOP_DIM / 255);
+            amount = led_color_scale((led_color_t){.r = amount}, top).r;
+            level = led_color_scale((led_color_t){.r = level}, top).r;
             out[i] = dim(led_color_mix(EMBER_LOW_COLOR, EMBER_HIGH_COLOR, amount), level, brightness);
         }
         break;

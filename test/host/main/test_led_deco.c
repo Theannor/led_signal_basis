@@ -86,6 +86,65 @@ static void test_start_limits_count_and_mode(void)
     TEST_ASSERT_EQUAL_UINT32(0, s_deco.t_ms);
 }
 
+// --- Gruppen ---
+
+static void test_group_count_follows_divisors(void)
+{
+    // Nur durch 3 bzw. nur durch 5 teilbar
+    TEST_ASSERT_EQUAL(3, led_deco_group_count(3));
+    TEST_ASSERT_EQUAL(3, led_deco_group_count(9));
+    TEST_ASSERT_EQUAL(3, led_deco_group_count(21));
+    TEST_ASSERT_EQUAL(5, led_deco_group_count(5));
+    TEST_ASSERT_EQUAL(5, led_deco_group_count(10));
+    TEST_ASSERT_EQUAL(5, led_deco_group_count(25));
+    // Durch 4, durch mehrere oder durch keinen teilbar: 4
+    TEST_ASSERT_EQUAL(4, led_deco_group_count(16));
+    TEST_ASSERT_EQUAL(4, led_deco_group_count(12));
+    TEST_ASSERT_EQUAL(4, led_deco_group_count(20));
+    TEST_ASSERT_EQUAL(4, led_deco_group_count(15));
+    TEST_ASSERT_EQUAL(4, led_deco_group_count(24));
+    TEST_ASSERT_EQUAL(4, led_deco_group_count(7));
+    TEST_ASSERT_EQUAL(4, led_deco_group_count(1));
+}
+
+static void assert_position(size_t count, size_t index, uint8_t group, uint8_t height, uint8_t length)
+{
+    uint8_t g, h, len;
+    led_deco_position(count, index, &g, &h, &len);
+    TEST_ASSERT_EQUAL_UINT8(group, g);
+    TEST_ASSERT_EQUAL_UINT8(height, h);
+    TEST_ASSERT_EQUAL_UINT8(length, len);
+}
+
+static void test_position_alternates_up_and_down(void)
+{
+    // 16 LEDs: 4 Gruppen zu 4; Gruppe 0 und 2 nach oben, 1 und 3 nach unten
+    assert_position(16, 0, 0, 0, 4);
+    assert_position(16, 3, 0, 3, 4);
+    assert_position(16, 4, 1, 3, 4);
+    assert_position(16, 7, 1, 0, 4);
+    assert_position(16, 8, 2, 0, 4);
+    assert_position(16, 15, 3, 0, 4);
+    // 9 LEDs: 3 Gruppen zu 3
+    assert_position(9, 3, 1, 2, 3);
+    assert_position(9, 8, 2, 2, 3);
+    // 10 LEDs: 5 Gruppen zu 2
+    assert_position(10, 9, 4, 1, 2);
+}
+
+static void test_position_uneven_gives_first_groups_more(void)
+{
+    // 7 LEDs: Gruppen zu 2, 2, 2, 1
+    assert_position(7, 1, 0, 1, 2);
+    assert_position(7, 2, 1, 1, 2);
+    assert_position(7, 3, 1, 0, 2);
+    assert_position(7, 5, 2, 1, 2);
+    assert_position(7, 6, 3, 0, 1);
+    // 15 LEDs: 4, 4, 4, 3
+    assert_position(15, 12, 3, 2, 3);
+    assert_position(15, 14, 3, 0, 3);
+}
+
 // --- Kerzenschein ---
 
 static void test_candle_starts_warm(void)
@@ -172,13 +231,16 @@ static void test_star_fades_in_and_out(void)
 
 // --- Bunte Lichterkette ---
 
-static void test_string_groups_breathe_offset(void)
+static void test_string_colors_follow_height_and_group(void)
 {
+    // 8 LEDs: 4 Gruppen zu 2; Farbe = (Höhe + Gruppe) % 4
     led_deco_start(&s_deco, LED_DECO_STRING, 8, zero_rand);
     led_deco_update(&s_deco, 0, 255, s_out);
-    assert_color(153, 0, 0, s_out[0]);   // Rot, tiefster Punkt (60 %)
-    assert_color(0, 203, 0, s_out[1]);   // Grün, eine Viertelperiode weiter
-    assert_same(s_out[0], s_out[4]);     // gleiche Gruppe, gleiche Farbe
+    assert_color(153, 0, 0, s_out[0]);   // Gruppe 0 unten: Rot, tiefster Punkt (60 %)
+    assert_color(0, 203, 0, s_out[1]);   // Gruppe 0 oben: Grün, eine Viertelperiode weiter
+    assert_same(s_out[1], s_out[3]);     // Gruppe 1 unten: ebenfalls Grün
+    TEST_ASSERT_EQUAL_UINT8(0, s_out[2].b);  // Gruppe 1 oben: Gold
+    TEST_ASSERT_GREATER_THAN(0, s_out[2].g);
     led_deco_update(&s_deco, 4000, 255, s_out);
     assert_color(255, 0, 0, s_out[0]);   // halbe Periode: Rot voll
 }
@@ -187,7 +249,8 @@ static void test_string_groups_breathe_offset(void)
 
 static void test_fade_runs_red_gold_green_and_back(void)
 {
-    led_deco_start(&s_deco, LED_DECO_FADE, 2, zero_rand);
+    // 4 LEDs: 4 Gruppen zu einer LED, alle gelten als unten
+    led_deco_start(&s_deco, LED_DECO_FADE, 4, zero_rand);
     led_deco_update(&s_deco, 0, 255, s_out);
     assert_color(255, 0, 0, s_out[0]);
     led_deco_update(&s_deco, 10000, 255, s_out);
@@ -202,34 +265,55 @@ static void test_fade_runs_red_gold_green_and_back(void)
     assert_color(255, 0, 0, s_out[0]);
 }
 
+static void test_fade_rises_from_bottom(void)
+{
+    // 8 LEDs: 4 Gruppen zu 2; oben 5 s hinter unten
+    led_deco_start(&s_deco, LED_DECO_FADE, 8, zero_rand);
+    led_deco_update(&s_deco, 0, 255, s_out);
+    assert_color(255, 0, 0, s_out[0]);     // unten: Rot
+    assert_color(255, 38, 0, s_out[1]);    // oben, 5 s zurück: zwischen Gold und Rot (Ende der Periode)
+    led_deco_update(&s_deco, 25000, 255, s_out);
+    assert_color(255, 150, 0, s_out[1]);   // oben: Gold erreicht, wenn unten schon 5 s weiter ist
+    assert_same(s_out[1], s_out[2]);       // Gruppe 1 oben
+    assert_same(s_out[0], s_out[3]);       // Gruppe 1 unten
+}
+
 // --- Schneefall ---
 
-static void test_snow_flake_falls_from_last_led(void)
+static void test_snow_falls_down_in_every_group(void)
 {
     const led_color_t base = led_color_scale((led_color_t){60, 100, 255}, 70);
     const led_color_t white = {255, 255, 255};
-    led_deco_start(&s_deco, LED_DECO_SNOW, 4, zero_rand);
+    // 12 LEDs: 4 Gruppen zu 3; oben sind LED 2, 3, 8 und 9
+    led_deco_start(&s_deco, LED_DECO_SNOW, 12, zero_rand);
     led_deco_update(&s_deco, 0, 255, s_out);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 12; i++) {
         assert_same(base, s_out[i]);
     }
-    // Nach einem Schritt ist die Flocke voll an der letzten LED
+    // Nach einem Schritt ist die Flocke jeder Gruppe voll an der obersten LED
     led_deco_update(&s_deco, 400, 255, s_out);
+    assert_same(white, s_out[2]);
     assert_same(white, s_out[3]);
-    assert_same(base, s_out[2]);
+    assert_same(white, s_out[8]);
+    assert_same(white, s_out[9]);
+    assert_same(base, s_out[1]);
+    assert_same(base, s_out[4]);
     // 200 ms später: Nachleuchten oben, Einblenden darunter
     led_deco_update(&s_deco, 200, 255, s_out);
-    assert_same(led_color_mix(base, white, 212), s_out[3]);
-    assert_same(led_color_mix(base, white, 127), s_out[2]);
+    assert_same(led_color_mix(base, white, 212), s_out[2]);
+    assert_same(led_color_mix(base, white, 127), s_out[1]);
+    assert_same(led_color_mix(base, white, 127), s_out[4]);
     assert_same(base, s_out[0]);
-    // Unten angekommen und nachgeleuchtet (4 * 400 + 1200 ms) -> Pause
-    led_deco_update(&s_deco, 2200, 255, s_out);
-    TEST_ASSERT_EQUAL_UINT32(2000, s_deco.flake_pause_ms);
-    for (int i = 0; i < 4; i++) {
+    assert_same(base, s_out[5]);
+    // Unten angekommen und nachgeleuchtet (3 * 400 + 1200 ms) -> Pause
+    led_deco_update(&s_deco, 1800, 255, s_out);
+    TEST_ASSERT_EQUAL_UINT32(3000, s_deco.flake_pause_ms[0]);
+    TEST_ASSERT_EQUAL_UINT32(3000, s_deco.flake_pause_ms[3]);
+    for (int i = 0; i < 12; i++) {
         assert_same(base, s_out[i]);
     }
-    led_deco_update(&s_deco, 1999, 255, s_out);
-    assert_same(base, s_out[3]);
+    led_deco_update(&s_deco, 2999, 255, s_out);
+    assert_same(base, s_out[2]);
 }
 
 // --- Kaminglut ---
@@ -237,15 +321,23 @@ static void test_snow_flake_falls_from_last_led(void)
 static void test_ember_glows_red_to_orange(void)
 {
     s_lcg = 99;
+    // 16 LEDs: 4 Gruppen zu 4; LED 0 unten, LED 3 oben
     led_deco_start(&s_deco, LED_DECO_EMBER, 16, lcg_rand);
+    uint8_t max_bottom = 0;
+    uint8_t max_top = 0;
     for (int step = 0; step < 2000; step++) {
         led_deco_update(&s_deco, STEP_MS, 255, s_out);
         for (int i = 0; i < 16; i++) {
             TEST_ASSERT_EQUAL_UINT8(0, s_out[i].b);
-            TEST_ASSERT_GREATER_OR_EQUAL(90, s_out[i].r);
             TEST_ASSERT_LESS_THAN(s_out[i].r / 2, s_out[i].g);  // immer rot bis orange
         }
+        TEST_ASSERT_GREATER_OR_EQUAL(90, s_out[0].r);
+        max_bottom = s_out[0].r > max_bottom ? s_out[0].r : max_bottom;
+        max_top = s_out[3].r > max_top ? s_out[3].r : max_top;
     }
+    // Oben höchstens 155/255 der vollen Glut
+    TEST_ASSERT_LESS_OR_EQUAL(155, max_top);
+    TEST_ASSERT_GREATER_THAN(max_top, max_bottom);
 }
 
 static void test_ember_starts_dark_red(void)
@@ -263,14 +355,18 @@ void run_led_deco_tests(void)
     RUN_TEST(test_boot_requested_needs_marker_and_software_reset);
     RUN_TEST(test_next_cycles_through_all_modes);
     RUN_TEST(test_start_limits_count_and_mode);
+    RUN_TEST(test_group_count_follows_divisors);
+    RUN_TEST(test_position_alternates_up_and_down);
+    RUN_TEST(test_position_uneven_gives_first_groups_more);
     RUN_TEST(test_candle_starts_warm);
     RUN_TEST(test_candle_flickers_gently_in_range);
     RUN_TEST(test_brightness_limits_all_modes);
     RUN_TEST(test_all_modes_change_gently);
     RUN_TEST(test_star_fades_in_and_out);
-    RUN_TEST(test_string_groups_breathe_offset);
+    RUN_TEST(test_string_colors_follow_height_and_group);
     RUN_TEST(test_fade_runs_red_gold_green_and_back);
-    RUN_TEST(test_snow_flake_falls_from_last_led);
+    RUN_TEST(test_fade_rises_from_bottom);
+    RUN_TEST(test_snow_falls_down_in_every_group);
     RUN_TEST(test_ember_glows_red_to_orange);
     RUN_TEST(test_ember_starts_dark_red);
 }

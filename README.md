@@ -147,14 +147,20 @@ The button is debounced in software (it must be pressed steadily for 40 ms).
 |---|------|------|
 | 1 | Candlelight | Warm white amber; every LED flickers slightly and slowly on its own |
 | 2 | Golden stars | Dim warm white; now and then a single LED fades up to gold or white within 2–4 s and back |
-| 3 | Colored string | Fixed red, green, gold, blue in turn; each color group slowly "breathes" (8 s, never below 60 %) |
-| 4 | Red-gold-green | The whole strip slowly changes color: red → gold → green → gold → red, 20 s per step |
-| 5 | Snowfall | Faint cool blue-white; a white flake with a soft tail travels from the last LED to the first (0.4 s per LED), then a pause |
-| 6 | Embers | Red and orange glowing irregularly, like a fireplace |
+| 3 | Colored string | Red, green, gold, blue in diagonal stripes around the tree; each color slowly "breathes" (8 s, never below 60 %) |
+| 4 | Red-gold-green | The tree slowly changes color: red → gold → green → gold → red, 20 s per step; the change climbs from the bottom to the top (5 s) |
+| 5 | Snowfall | Faint cool blue-white; in every strand a white flake with a soft tail falls from top to bottom (0.4 s per LED), then a pause of 3–9 s |
+| 6 | Embers | Red and orange glowing irregularly, like a fireplace; brightest and most orange at the bottom |
 
 All modes use the same brightness cap (25/255) and change slowly; nothing
-blinks hard. The snowfall starts at the end of the strip, which is usually
-the top of the tree when the strip is wound upward from the board.
+blinks hard.
+
+**Strands:** the strip hangs on the tree in vertical strands that zigzag: the
+first strand runs from the bottom up, the second from the top down, the third
+up again, and so on. The number of strands follows from the LED count: 3 if
+the count is divisible by 3 only (not by 4 or 5), 5 if divisible by 5 only,
+otherwise 4 (e.g. 16, 12, 15, 20, 24, or a count divisible by none of them).
+If the LEDs do not divide evenly, the first strands get one LED more.
 
 ## Web site
 
