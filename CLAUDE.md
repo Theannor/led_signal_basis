@@ -25,7 +25,7 @@ Firmware for a WS2812B LED signal lamp, built with ESP-IDF.
   `idf.py build && ./build/led_signal_host_test.elf` (exit code 0 = all pass)
 - CMock needs `ruby` (installed). The `led_strip` and `mdns` mocks in `test/host/components/`
   take their headers from `managed_components/` → run `idf.py reconfigure` in the root first
-- Own mocks live in `test/host/components/` (led_strip, nvs_flash, esp_wifi, mdns,
+- Own mocks live in `test/host/components/` (led_strip, nvs_flash, esp_wifi, mdns, esp_driver_gpio,
   esp_http_server). Do not use
   `$IDF_PATH/tools/mocks/esp_wifi` or `lwip`: lwip's mock does not build on this host
 - Known build warnings (not ours, do not "fix" in our code):

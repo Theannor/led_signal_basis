@@ -129,6 +129,33 @@ state every 500 ms (a new palette wakes it immediately). Setting colors again
 starts the twinkling right away. Status signals (password, green flash, blue
 search pulse) still show while off.
 
+## Decoration mode (push button)
+
+A push button between GPIO4 and GND (no resistor needed, the internal pull-up
+is used) switches the lamp into a decoration mode, e.g. for a Christmas tree.
+The button is debounced in software (it must be pressed steadily for 40 ms).
+
+- **First press** (normal operation): the board restarts without Wi-Fi,
+  Bluetooth and ESP-NOW and starts with light mode 1. The request is kept in
+  RTC memory only; nothing is written to flash.
+- **Every further press** switches to the next light mode; after the last
+  one it starts again with mode 1.
+- **Back to normal operation:** switch the board off and on. The decoration
+  mode is not remembered.
+
+| # | Mode | Look |
+|---|------|------|
+| 1 | Candlelight | Warm white amber; every LED flickers slightly and slowly on its own |
+| 2 | Golden stars | Dim warm white; now and then a single LED fades up to gold or white within 2–4 s and back |
+| 3 | Colored string | Fixed red, green, gold, blue in turn; each color group slowly "breathes" (8 s, never below 60 %) |
+| 4 | Red-gold-green | The whole strip slowly changes color: red → gold → green → gold → red, 20 s per step |
+| 5 | Snowfall | Faint cool blue-white; a white flake with a soft tail travels from the last LED to the first (0.4 s per LED), then a pause |
+| 6 | Embers | Red and orange glowing irregularly, like a fireplace |
+
+All modes use the same brightness cap (25/255) and change slowly; nothing
+blinks hard. The snowfall starts at the end of the strip, which is usually
+the top of the tree when the strip is wound upward from the board.
+
 ## Web site
 
 | Mode | Address |
@@ -356,6 +383,7 @@ the next restart (see [Bluetooth](#bluetooth)).
   GPIO10 (classic ESP32: GPIO21); pin and count can be changed on the web site
 - A classic ESP32 works too (separate build, see "Build and flash")
 - The strip is powered over USB, so brightness is capped at 25/255
+- Optional: push button from GPIO4 to GND for the decoration mode (both chips)
 
 All fixed settings (default pin and LED count, selectable pins, brightness, timeouts, AP channel, animation
 speed, default hostname, default Bluetooth name) are `#define`s at the top of `main/main.c`.
@@ -364,8 +392,9 @@ speed, default hostname, default Bluetooth name) are `#define`s at the top of `m
 
 | Path | Content |
 |------|---------|
-| `main/` | Application: settings, boot flow (client or AP), `display` FreeRTOS task |
-| `components/led_signal/` | Hardware-independent logic: colors, rainbow and pulsing (`led_color.h`), twinkling (`led_twinkle.h`), color palette, its JSON and binary formats and checksum (`led_palette.h`), AP password (`led_password.h`), LED pin and count validation (`led_config.h`), Wi-Fi settings, AP SSID and Bluetooth name validation (`net_config.h`), form parsing and HTML pages (`web_form.h`), page language and messages in German and English (`web_lang.h`), ESP-NOW settings and MAC lists (`espnow_config.h`), ESP-NOW messages (`espnow_proto.h`), channel search (`espnow_scan.h`) |
+| `main/` | Application: settings, boot flow (client, AP or decoration mode), `display`, `deco` and `button` FreeRTOS tasks |
+| `components/led_signal/` | Hardware-independent logic: colors, rainbow and pulsing (`led_color.h`), twinkling (`led_twinkle.h`), decoration light modes (`led_deco.h`), button debouncing (`button_debounce.h`), color palette, its JSON and binary formats and checksum (`led_palette.h`), AP password (`led_password.h`), LED pin and count validation (`led_config.h`), Wi-Fi settings, AP SSID and Bluetooth name validation (`net_config.h`), form parsing and HTML pages (`web_form.h`), page language and messages in German and English (`web_lang.h`), ESP-NOW settings and MAC lists (`espnow_config.h`), ESP-NOW messages (`espnow_proto.h`), channel search (`espnow_scan.h`) |
+| `components/button_input/` | Push button input: GPIO with internal pull-up, read the level (`button_input.h`) |
 | `components/led_output/` | Thin wrapper around the `espressif/led_strip` driver (SPI backend with DMA, so radio load does not cause flicker): `led_output_init()`, `led_output_show()` |
 | `components/password_store/` | Loads the AP password from NVS, or creates and saves a new one |
 | `components/config_store/` | Loads and saves the client Wi-Fi settings in NVS |
@@ -502,7 +531,9 @@ idf.py build && ./build/led_signal_host_test.elf
 The exit code is 0 when all tests pass.
 
 Mocks in `test/host/components/`: `led_strip`, `nvs_flash`, `mdns`,
-`esp_http_server` and `esp_wifi` (only `esp_wifi.h`, `esp_wifi_default.h` and `esp_now.h`;
+`esp_http_server`, `esp_driver_gpio` (only `gpio_config()` and `gpio_get_level()`
+from a reduced `driver/gpio.h`; the real header needs HAL headers that do not
+exist for the Linux target) and `esp_wifi` (only `esp_wifi.h`, `esp_wifi_default.h` and `esp_now.h`;
 ESP-IDF's own Wi-Fi mock needs lwip, which does not build on the Linux host).
 `esp_event`, `esp_netif` and `http_parser` use ESP-IDF's mocks from
 `$IDF_PATH/tools/mocks`. The `led_strip` and `mdns` mocks read their headers

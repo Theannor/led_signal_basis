@@ -18,6 +18,22 @@ led_color_t led_color_scale(led_color_t color, uint8_t brightness)
     return result;
 }
 
+// Einen Kanal zwischen a und b mischen
+static uint8_t mix_channel(uint8_t a, uint8_t b, uint8_t amount)
+{
+    return (uint8_t)(((uint32_t)a * (255 - amount) + (uint32_t)b * amount + 127) / 255);
+}
+
+led_color_t led_color_mix(led_color_t a, led_color_t b, uint8_t amount)
+{
+    led_color_t result = {
+        .r = mix_channel(a.r, b.r, amount),
+        .g = mix_channel(a.g, b.g, amount),
+        .b = mix_channel(a.b, b.b, amount),
+    };
+    return result;
+}
+
 led_color_t led_color_from_hue(uint16_t hue)
 {
     hue %= 360;

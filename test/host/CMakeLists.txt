@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 
 set(EXTRA_COMPONENT_DIRS
     "${CMAKE_CURRENT_LIST_DIR}/../../components"
-    # Eigene CMock-Mocks (led_strip, nvs_flash, esp_wifi, mdns, esp_http_server)
+    # Eigene CMock-Mocks (led_strip, nvs_flash, esp_wifi, mdns, esp_http_server, esp_driver_gpio)
     "${CMAKE_CURRENT_LIST_DIR}/components"
     # CMock-Mocks von ESP-IDF für Events und Netzwerk-Interface
     "$ENV{IDF_PATH}/tools/mocks/esp_event"

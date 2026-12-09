@@ -14,6 +14,7 @@
 #include "Mockesp_netif.h"
 #include "Mockmdns.h"
 #include "Mockesp_http_server.h"
+#include "Mockgpio.h"
 
 // Testgruppen aus den einzelnen Dateien
 void run_led_color_tests(void);
@@ -46,6 +47,8 @@ void run_led_store_tests(void);
 void run_web_led_tests(void);
 void run_web_version_tests(void);
 void run_web_lang_tests(void);
+void run_led_deco_tests(void);
+void run_button_tests(void);
 
 void setUp(void)
 {
@@ -60,6 +63,7 @@ void setUp(void)
     Mockesp_netif_Init();
     Mockmdns_Init();
     Mockesp_http_server_Init();
+    Mockgpio_Init();
 }
 
 void tearDown(void)
@@ -76,6 +80,7 @@ void tearDown(void)
     Mockesp_netif_Verify();
     Mockmdns_Verify();
     Mockesp_http_server_Verify();
+    Mockgpio_Verify();
     led_strip_del_IgnoreAndReturn(ESP_OK);
     led_output_deinit();
     Mockled_strip_Destroy();
@@ -89,6 +94,7 @@ void tearDown(void)
     Mockesp_netif_Destroy();
     Mockmdns_Destroy();
     Mockesp_http_server_Destroy();
+    Mockgpio_Destroy();
 }
 
 void app_main(void)
@@ -124,5 +130,7 @@ void app_main(void)
     run_web_led_tests();
     run_web_version_tests();
     run_web_lang_tests();
+    run_led_deco_tests();
+    run_button_tests();
     exit(UNITY_END());
 }

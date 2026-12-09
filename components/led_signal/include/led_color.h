@@ -20,6 +20,10 @@ typedef struct {
 // brightness 255 lässt die Farbe unverändert, 0 ergibt Schwarz.
 led_color_t led_color_scale(led_color_t color, uint8_t brightness);
 
+// Mischt a und b: amount 0 ergibt a, 255 ergibt b, dazwischen linear
+// (je Kanal kaufmännisch gerundet)
+led_color_t led_color_mix(led_color_t a, led_color_t b, uint8_t amount);
+
 // Voll gesättigte Farbe zum Farbton hue in Grad (0 = Rot, 120 = Grün,
 // 240 = Blau). Werte ab 360 werden auf 0..359 zurückgeführt.
 led_color_t led_color_from_hue(uint16_t hue);

@@ -6,6 +6,7 @@
 #include "freertos/task.h"
 #include "freertos/semphr.h"
 #include "bootloader_random.h"
+#include "esp_attr.h"
 #include "esp_app_desc.h"
 #include "esp_event.h"
 #include "esp_mac.h"
@@ -17,12 +18,15 @@
 #include "ble_api.h"
 #include "ble_gatt.h"
 #include "ble_name_store.h"
+#include "button_debounce.h"
+#include "button_input.h"
 #include "config_store.h"
 #include "espnow_config.h"
 #include "espnow_link.h"
 #include "espnow_store.h"
 #include "led_color.h"
 #include "led_config.h"
+#include "led_deco.h"
 #include "led_output.h"
 #include "led_palette.h"
 #include "led_password.h"
@@ -105,12 +109,26 @@
 #define DISPLAY_TASK_PRIO   5
 #define RESTART_TASK_STACK  2048
 
+// Taster und Deko-Modus (ohne WLAN, Bluetooth und ESP-NOW)
+#define BUTTON_POLL_MS      10    // Takt der Taster-Abfrage
+#define BUTTON_DEBOUNCE_MS  40    // so lange muss der Taster stabil gedrückt sein
+#define BUTTON_TASK_STACK   2048
+#define BUTTON_TASK_PRIO    6     // über der Anzeige, damit kein Druck verloren geht
+#define DECO_PERIOD_MS      30    // Takt der Deko-Anzeige
+#define DECO_TASK_STACK     3072
+
 _Static_assert(LED_COUNT_DEFAULT >= LED_CONFIG_COUNT_MIN && LED_COUNT_DEFAULT <= LED_CONFIG_COUNT_MAX,
                "LED_COUNT_DEFAULT außerhalb des erlaubten Bereichs");
 _Static_assert((LED_GPIO_ALLOWED & G(LED_GPIO_DEFAULT)) != 0, "LED_GPIO_DEFAULT nicht wählbar");
 _Static_assert((LED_GPIO_ALLOWED & G(BUTTON_GPIO)) == 0, "BUTTON_GPIO darf nicht als LED-Pin wählbar sein");
 
 static const char *TAG = "main";
+
+// Wunsch "nach dem Neustart in den Deko-Modus". Liegt im RTC-RAM: übersteht
+// nur einen Software-Neustart, beim Ausschalten ist er weg (nichts im Flash).
+static RTC_NOINIT_ATTR uint32_t s_deco_marker;
+static void (*s_on_button)(void);  // Aktion bei einem entprellten Tastendruck
+static TaskHandle_t s_deco_task;   // Deko-Anzeige, wird je Tastendruck geweckt
 
 static char s_ap_password[LED_PASSWORD_LEN + 1];
 static led_config_t s_led;  // GPIO und Anzahl der LEDs, beim Start geladen
@@ -369,6 +387,86 @@ static void schedule_restart(void)
     }
 }
 
+// Fragt den Taster ab, entprellt ihn und ruft je Druck s_on_button auf
+static void button_task(void *arg)
+{
+    button_debounce_t button;
+    button_debounce_init(&button, button_input_is_pressed(BUTTON_GPIO), now_ms());
+    while (true) {
+        vTaskDelay(pdMS_TO_TICKS(BUTTON_POLL_MS));
+        if (button_debounce_update(&button, button_input_is_pressed(BUTTON_GPIO), now_ms(),
+                                   BUTTON_DEBOUNCE_MS)) {
+            s_on_button();
+        }
+    }
+}
+
+// Taster ist optional: ohne läuft alles andere normal weiter
+static void start_button(void (*on_press)(void))
+{
+    s_on_button = on_press;
+    if (button_input_init(BUTTON_GPIO) != ESP_OK ||
+        xTaskCreate(button_task, "button", BUTTON_TASK_STACK, NULL, BUTTON_TASK_PRIO, NULL) != pdPASS) {
+        ESP_LOGW(TAG, "Taster nicht verfügbar");
+    }
+}
+
+// Normalbetrieb: Tastendruck startet neu in den Deko-Modus
+static void enter_deco(void)
+{
+    ESP_LOGI(TAG, "Taster: Neustart in den Deko-Modus (ohne WLAN, Bluetooth und ESP-NOW)");
+    s_deco_marker = LED_DECO_BOOT_MARKER;
+    esp_restart();
+}
+
+// Deko-Modus: Tastendruck weckt die Anzeige, die schaltet zum nächsten Modus
+static void next_deco_mode(void)
+{
+    xTaskNotifyGive(s_deco_task);
+}
+
+// Deko-Modus: zeigt den aktuellen Lichtmodus; jeder Tastendruck schaltet
+// weiter, nach dem letzten wieder zum ersten
+static void deco_task(void *arg)
+{
+    static led_deco_t deco;
+    led_color_t colors[LED_CONFIG_COUNT_MAX];
+    led_deco_mode_t mode = LED_DECO_CANDLE;
+    led_deco_start(&deco, mode, s_led.count, esp_random);
+    uint32_t last_ms = now_ms();
+
+    while (true) {
+        uint32_t now = now_ms();
+        led_deco_update(&deco, now - last_ms, LED_MAX_BRIGHTNESS, colors);
+        last_ms = now;
+        esp_err_t err = led_output_show(colors, s_led.count);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Anzeige fehlgeschlagen: %s", esp_err_to_name(err));
+        }
+        // Wartet blockierend; jeder Tastendruck weckt vorzeitig
+        uint32_t presses = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(DECO_PERIOD_MS));
+        if (presses > 0) {
+            while (presses-- > 0) {
+                mode = led_deco_next(mode);
+            }
+            led_deco_start(&deco, mode, s_led.count, esp_random);
+            ESP_LOGI(TAG, "Deko-Modus %d von %d", (int)mode + 1, (int)LED_DECO_MODE_COUNT);
+        }
+    }
+}
+
+// Deko-Modus ohne Funk: nur Strip, Taster und Anzeige
+static void start_deco(void)
+{
+    ESP_LOGI(TAG, "Modus: Deko (WLAN, Bluetooth und ESP-NOW aus), zurück per Aus- und Einschalten");
+    ESP_ERROR_CHECK(led_output_init(s_led.gpio, s_led.count));
+    if (xTaskCreate(deco_task, "deco", DECO_TASK_STACK, NULL, DISPLAY_TASK_PRIO, &s_deco_task) != pdPASS) {
+        ESP_LOGE(TAG, "Deko-Task konnte nicht gestartet werden");
+        return;
+    }
+    start_button(next_deco_mode);
+}
+
 // Empfänger: wartet, bis der AP ESPNOW_WINDOW_MS lang ohne verbundenes Gerät
 // war, schaltet dann Webseite, mDNS und AP ab und startet den ESP-NOW-Empfang
 static void receiver_window_task(void *arg)
@@ -438,6 +536,15 @@ void app_main(void)
     ESP_LOGI(TAG, "LED-Strip: GPIO %u, %u LEDs, max. Helligkeit %d/255",
              (unsigned)s_led.gpio, (unsigned)s_led.count, LED_MAX_BRIGHTNESS);
 
+    // Deko-Modus nur nach einem Software-Neustart mit gesetztem Wunsch;
+    // gleich zurücksetzen, damit der nächste Neustart wieder normal läuft
+    bool deco = led_deco_boot_requested(s_deco_marker, esp_reset_reason() == ESP_RST_SW);
+    s_deco_marker = 0;
+    if (deco) {
+        start_deco();
+        return;
+    }
+
     // Echte Zufallszahlen gibt es erst mit aktivem Funk; bis dahin die
     // Rauschquelle des Bootloaders nutzen. Muss vor dem WLAN-Start wieder aus.
     bootloader_random_enable();
@@ -478,6 +585,8 @@ void app_main(void)
     ESP_ERROR_CHECK(led_output_init(s_led.gpio, s_led.count));
     led_color_t off[LED_CONFIG_COUNT_MAX] = {0};
     led_output_show(off, s_led.count);
+    // Schon während des WLAN-Verbindens bereit
+    start_button(enter_deco);
 
     // Erst das gespeicherte WLAN versuchen, sonst eigener Access Point.
     // Empfänger nutzen das WLAN nicht, sondern öffnen nur kurz den AP.
