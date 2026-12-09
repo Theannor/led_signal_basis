@@ -149,11 +149,11 @@ static void test_position_uneven_gives_first_groups_more(void)
 
 static void test_candle_starts_warm(void)
 {
-    // Zufall 0: Helligkeit 190 von 255
+    // Zufall 0: Helligkeit 140 von 255
     led_deco_start(&s_deco, LED_DECO_CANDLE, 3, zero_rand);
     led_deco_update(&s_deco, 0, 255, s_out);
     for (int i = 0; i < 3; i++) {
-        assert_color(190, 89, 19, s_out[i]);
+        assert_color(140, 66, 14, s_out[i]);
     }
 }
 
@@ -183,10 +183,10 @@ static void test_candle_flickers_gently_in_range(void)
     for (int step = 0; step < 2000; step++) {
         led_deco_update(&s_deco, STEP_MS, 255, s_out);
         for (int i = 0; i < 16; i++) {
-            TEST_ASSERT_GREATER_OR_EQUAL(190, s_out[i].r);
+            TEST_ASSERT_GREATER_OR_EQUAL(140, s_out[i].r);
         }
     }
-    // 65 Stufen in mindestens 250 ms -> höchstens 8 Stufen je 30 ms
+    // 115 Stufen in mindestens 450 ms -> höchstens 8 Stufen je 30 ms
     assert_gentle(LED_DECO_CANDLE, 255, 8);
 }
 
@@ -221,11 +221,11 @@ static void test_star_fades_in_and_out(void)
     // Zufall 0: keine Wartezeit, Fadezeit 2000 ms, goldener Stern
     led_deco_start(&s_deco, LED_DECO_STARS, 2, zero_rand);
     led_deco_update(&s_deco, 0, 255, s_out);
-    assert_color(110, 60, 22, s_out[0]);  // Grundton: Warmweiß mit 110/255
+    assert_color(70, 38, 14, s_out[0]);  // Grundton: Warmweiß mit 70/255
     led_deco_update(&s_deco, 2000, 255, s_out);
     assert_color(255, 170, 40, s_out[0]);  // Stern voll
     led_deco_update(&s_deco, 2000, 255, s_out);
-    assert_color(110, 60, 22, s_out[1]);  // wieder Grundton, jetzt Pause
+    assert_color(70, 38, 14, s_out[1]);  // wieder Grundton, jetzt Pause
     TEST_ASSERT_EQUAL_UINT32(4000, s_deco.star[1].wait_ms);
 }
 
@@ -236,8 +236,8 @@ static void test_string_colors_follow_height_and_group(void)
     // 8 LEDs: 4 Gruppen zu 2; Farbe = (Höhe + Gruppe) % 4
     led_deco_start(&s_deco, LED_DECO_STRING, 8, zero_rand);
     led_deco_update(&s_deco, 0, 255, s_out);
-    assert_color(153, 0, 0, s_out[0]);   // Gruppe 0 unten: Rot, tiefster Punkt (60 %)
-    assert_color(0, 203, 0, s_out[1]);   // Gruppe 0 oben: Grün, eine Viertelperiode weiter
+    assert_color(90, 0, 0, s_out[0]);    // Gruppe 0 unten: Rot, tiefster Punkt (35 %)
+    assert_color(0, 172, 0, s_out[1]);   // Gruppe 0 oben: Grün, eine Viertelperiode weiter
     assert_same(s_out[1], s_out[3]);     // Gruppe 1 unten: ebenfalls Grün
     TEST_ASSERT_EQUAL_UINT8(0, s_out[2].b);  // Gruppe 1 oben: Gold
     TEST_ASSERT_GREATER_THAN(0, s_out[2].g);
@@ -282,7 +282,7 @@ static void test_fade_rises_from_bottom(void)
 
 static void test_snow_falls_down_in_every_group(void)
 {
-    const led_color_t base = led_color_scale((led_color_t){60, 100, 255}, 70);
+    const led_color_t base = led_color_scale((led_color_t){60, 100, 255}, 50);
     const led_color_t white = {255, 255, 255};
     // 12 LEDs: 4 Gruppen zu 3; oben sind LED 2, 3, 8 und 9
     led_deco_start(&s_deco, LED_DECO_SNOW, 12, zero_rand);
@@ -331,7 +331,7 @@ static void test_ember_glows_red_to_orange(void)
             TEST_ASSERT_EQUAL_UINT8(0, s_out[i].b);
             TEST_ASSERT_LESS_THAN(s_out[i].r / 2, s_out[i].g);  // immer rot bis orange
         }
-        TEST_ASSERT_GREATER_OR_EQUAL(90, s_out[0].r);
+        TEST_ASSERT_GREATER_OR_EQUAL(50, s_out[0].r);
         max_bottom = s_out[0].r > max_bottom ? s_out[0].r : max_bottom;
         max_top = s_out[3].r > max_top ? s_out[3].r : max_top;
     }
@@ -342,10 +342,10 @@ static void test_ember_glows_red_to_orange(void)
 
 static void test_ember_starts_dark_red(void)
 {
-    // Zufall 0: Helligkeit 90, reines Glut-Rot
+    // Zufall 0: Helligkeit 50, reines Glut-Rot
     led_deco_start(&s_deco, LED_DECO_EMBER, 1, zero_rand);
     led_deco_update(&s_deco, 0, 255, s_out);
-    assert_color(90, 7, 0, s_out[0]);
+    assert_color(50, 4, 0, s_out[0]);
 }
 
 void run_led_deco_tests(void)

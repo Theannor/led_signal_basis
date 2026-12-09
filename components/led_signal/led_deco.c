@@ -18,14 +18,15 @@
 #define EMBER_LOW_COLOR   ((led_color_t){.r = 255, .g = 20, .b = 0})     // dunkle Glut: Rot
 #define EMBER_HIGH_COLOR  ((led_color_t){.r = 255, .g = 90, .b = 0})     // helle Glut: Orange
 
-// Kerzenschein: Helligkeit wandert zufällig in diesem Bereich (etwa ±15 %)
-#define CANDLE_LEVEL_MIN   190
+// Kerzenschein: Helligkeit wandert zufällig in diesem Bereich (etwa 55-100 %);
+// die Mindestdauer hält das Flackern trotz des großen Bereichs sanft
+#define CANDLE_LEVEL_MIN   140
 #define CANDLE_LEVEL_MAX   255
-#define CANDLE_DUR_MIN_MS  250
+#define CANDLE_DUR_MIN_MS  450
 #define CANDLE_DUR_MAX_MS  900
 
 // Goldene Sterne
-#define STAR_BASE_LEVEL    110    // Helligkeit des Grundtons
+#define STAR_BASE_LEVEL    70     // Helligkeit des Grundtons
 #define STAR_WAIT_MIN_MS   4000   // Pause einer LED zwischen zwei Sternen
 #define STAR_WAIT_MAX_MS   15000
 #define STAR_FADE_MIN_MS   2000   // Auf- und Abblenden eines Sterns (je)
@@ -34,7 +35,7 @@
 // Bunte Lichterkette: Farbe nach Höhe + Gruppe (schräge Streifen), die vier
 // Farben atmen um eine Viertelperiode versetzt
 #define STRING_PERIOD_MS   8000
-#define STRING_LEVEL_MIN   153    // nie dunkler als 60 %
+#define STRING_LEVEL_MIN   90     // nie dunkler als 35 %
 
 // Rot-Gold-Grün: Dauer eines Übergangs zwischen zwei Farben; oben läuft der
 // Wechsel so viel später als unten, er steigt also langsam nach oben
@@ -42,14 +43,14 @@
 #define FADE_RISE_MS       5000
 
 // Schneefall: in jeder Gruppe eine Flocke von oben nach unten
-#define SNOW_BASE_LEVEL    70     // Helligkeit des Grundtons
+#define SNOW_BASE_LEVEL    50     // Helligkeit des Grundtons
 #define SNOW_STEP_MS       400    // Zeit von einer LED zur nächsten
 #define SNOW_TAIL_MS       1200   // Nachleuchten hinter der Flocke
 #define SNOW_PAUSE_MIN_MS  3000   // Pause bis zur nächsten Flocke derselben Gruppe
 #define SNOW_PAUSE_MAX_MS  9000
 
 // Kaminglut
-#define EMBER_LEVEL_MIN    90
+#define EMBER_LEVEL_MIN    50
 #define EMBER_LEVEL_MAX    255
 #define EMBER_DUR_MIN_MS   600
 #define EMBER_DUR_MAX_MS   2000

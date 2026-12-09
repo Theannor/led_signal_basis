@@ -148,7 +148,7 @@ The button is debounced in software (it must be pressed steadily for 40 ms).
 |---|------|------|
 | 1 | Candlelight | Warm white amber; every LED flickers slightly and slowly on its own |
 | 2 | Golden stars | Dim warm white; now and then a single LED fades up to gold or white within 2–4 s and back |
-| 3 | Colored string | Red, green, gold, blue in diagonal stripes around the tree; each color slowly "breathes" (8 s, never below 60 %) |
+| 3 | Colored string | Red, green, gold, blue in diagonal stripes around the tree; each color slowly "breathes" (8 s, never below 35 %) |
 | 4 | Red-gold-green | The tree slowly changes color: red → gold → green → gold → red, 20 s per step; the change climbs from the bottom to the top (5 s) |
 | 5 | Snowfall | Faint cool blue-white; in every strand a white flake with a soft tail falls from top to bottom (0.4 s per LED), then a pause of 3–9 s |
 | 6 | Embers | Red and orange glowing irregularly, like a fireplace; brightest and most orange at the bottom |
