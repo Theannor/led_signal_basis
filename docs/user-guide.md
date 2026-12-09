@@ -96,7 +96,7 @@ laptop. The light modes with the button work without it.
 ### Overview
 
 1. Switch the lamp on: it opens a small Wi-Fi of its own.
-2. Read the password of that Wi-Fi from the lamp: it is blinked in colors.
+2. Read the password of that Wi-Fi from the lamp: it is blinked in colors (step 2 explains exactly how).
 3. Join the lamp's Wi-Fi with your phone or laptop.
 4. Set the number of LEDs in the browser.
 5. Enter your home Wi-Fi in the browser and choose a name for the lamp.

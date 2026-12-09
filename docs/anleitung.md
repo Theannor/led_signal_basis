@@ -98,7 +98,7 @@ steuern möchten. Für die Lichtmodi per Taster ist er nicht nötig.
 ### Überblick
 
 1. LED-Lampe einschalten: Sie öffnet ein eigenes kleines WLAN.
-2. Das Passwort dieses WLANs von der LED-Lampe ablesen: Es wird mit Farben geblinkt.
+2. Das Passwort dieses WLANs von der LED-Lampe ablesen: Es wird mit Farben geblinkt (wie das genau geht, erklärt Schritt 2).
 3. Mit Handy oder Laptop in das WLAN der LED-Lampe gehen.
 4. Im Browser die Anzahl der LEDs einstellen.
 5. Im Browser Ihr WLAN zu Hause eintragen und einen Namen für die LED-Lampe wählen.
