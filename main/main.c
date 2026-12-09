@@ -58,7 +58,7 @@
 // Eingang für einen Taster nach GND (interner Pull-up), auf beiden Chips gleich;
 // GPIO4 ist dort weder Strapping- noch Flash-Pin und hat einen internen Pull-up
 #define BUTTON_GPIO         4
-#define LED_COUNT_DEFAULT   16  // Anzahl LEDs, wenn nichts gespeichert ist
+#define LED_COUNT_DEFAULT   24  // Anzahl LEDs, wenn nichts gespeichert ist
 #define LED_MAX_BRIGHTNESS  25  // Obergrenze wegen USB-Versorgung (von 255)
 
 // Eigener Access Point (wenn kein Client-WLAN erreichbar ist)

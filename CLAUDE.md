@@ -5,7 +5,7 @@ Firmware for a WS2812B LED signal lamp, built with ESP-IDF.
 ## Hardware
 - Board: ESP32 with built-in USB (port `/dev/ttyACM0`), 4 MB flash;
   here an ESP32-C3
-- WS2812B strip, 16 LEDs, data on a configurable pin (e.g. **GPIO10**),
+- WS2812B strip, 24 LEDs, data on a configurable pin (e.g. **GPIO10**),
   color format GRB
 - The strip is powered over USB → keep brightness at max. ~25/255,
   otherwise the current is not sufficient

@@ -414,7 +414,7 @@ the next restart (see [Bluetooth](#bluetooth)).
 - ESP32-C3 (e.g. SuperMini) with built-in USB (`/dev/ttyACM0`), or a classic ESP32
   (e.g. D1 mini, USB-serial chip, usually `/dev/ttyUSB0`); 4 MB flash, 1.5 MB app partition
   (`partitions_singleapp_large.csv`; NVS keeps its place, so settings survive the switch)
-- WS2812B strip with 1–25 LEDs, GRB color order. By default 16 LEDs with data on
+- WS2812B strip with 1–25 LEDs, GRB color order. By default 24 LEDs with data on
   GPIO10 (classic ESP32: GPIO21); pin and count can be changed on the web site
 - A classic ESP32 works too (separate build, see "Build and flash")
 - The strip is powered over USB, so brightness is capped at 25/255
