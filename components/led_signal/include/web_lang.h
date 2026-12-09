@@ -36,6 +36,7 @@ typedef enum {
     WEB_MSG_PALETTE_FORMAT,   // PUT /api/colors mit falschem JSON
     WEB_MSG_INTERNAL,
     WEB_MSG_VERSION_INVALID,
+    WEB_MSG_MODE,             // PUT /api/mode mit falschem JSON oder unbekanntem Modus
     WEB_MSG_COUNT,
 } web_msg_t;
 

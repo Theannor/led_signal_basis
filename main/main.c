@@ -150,6 +150,10 @@ static led_palette_t s_palette;
 static uint32_t s_palette_version;  // wird bei jeder Änderung erhöht
 static TaskHandle_t s_display_task;  // wird bei neuer Palette geweckt
 
+// Lichtmodus per Webseite: Signal (Funkeln) oder ein Deko-Modus bei laufendem
+// Funk. Nicht gespeichert, nach jedem Start Signal; eine neue Palette schaltet zurück.
+static volatile led_deco_mode_t s_web_mode = LED_DECO_SIGNAL;
+
 static uint32_t now_ms(void)
 {
     return (uint32_t)pdTICKS_TO_MS(xTaskGetTickCount());
@@ -163,9 +167,30 @@ static void fill(led_color_t *colors, size_t count, led_color_t color)
     }
 }
 
+// Lichtmodus für die Webseite
+static led_deco_mode_t get_web_mode(void)
+{
+    return s_web_mode;
+}
+
+// Von der Webseite gesetzter Lichtmodus; die Anzeige übernimmt ihn sofort
+static void set_web_mode(led_deco_mode_t mode)
+{
+    s_web_mode = mode;
+    ESP_LOGI(TAG, "Lichtmodus per Webseite: %s", led_deco_mode_name(mode));
+    if (s_display_task != NULL) {
+        xTaskNotifyGive(s_display_task);
+    }
+}
+
 // Vom Webserver oder per Bluetooth nach dem Speichern einer neuen Palette aufgerufen
 static void on_palette_changed(const led_palette_t *palette)
 {
+    // Signal hat Vorrang: eine neue Palette beendet einen Deko-Modus
+    if (s_web_mode != LED_DECO_SIGNAL) {
+        s_web_mode = LED_DECO_SIGNAL;
+        ESP_LOGI(TAG, "Neue Palette, Lichtmodus zurück auf Signal");
+    }
     xSemaphoreTake(s_palette_lock, portMAX_DELAY);
     s_palette = *palette;
     s_palette_version++;
@@ -264,6 +289,8 @@ static void sync_palette(led_palette_t *local, uint32_t *version)
 // pulsierend, solange das Gateway gesucht wird, sonst Funkeln.
 // Client-Modus: kurz grün, dann Funkeln; nach STA_FALLBACK_MS ohne
 // Verbindung Neustart (beim Start wird dann neu zwischen Client und AP entschieden).
+// Lichtmodus per Webseite: statt Funkeln (und statt "aus") läuft der gewählte
+// Deko-Modus; die Status-Signale davor bleiben unverändert.
 // Sonderfall Palette nur Schwarz ("aus"): statt Funkeln einmal alle LEDs
 // ausschalten, danach nichts mehr berechnen oder senden und nur alle
 // OFF_CHECK_MS die Zustände prüfen; eine neue Palette weckt die Task sofort.
@@ -298,6 +325,8 @@ static void display_task(void *arg)
     bool showing_password = false;
     bool showing_off = false;  // Strip ist bereits ganz dunkel
     bool palette_was_off = false;  // Funkel-Zyklen laufen noch mit Schwarz
+    static led_deco_t deco;        // Deko-Modus per Webseite
+    led_deco_mode_t deco_mode = LED_DECO_SIGNAL;  // gerade gezeigter Deko-Modus
     const uint32_t started_ms = now_ms();
 
     while (true) {
@@ -329,8 +358,19 @@ static void display_task(void *arg)
         } else if (show_search) {
             uint8_t level = led_pulse_level(now_ms(), SEARCH_PULSE_MS);
             fill(colors, count, led_color_scale((led_color_t){.r = 0, .g = 0, .b = 255}, level));
+        } else if (s_web_mode != LED_DECO_SIGNAL) {
+            showing_password = false;
+            led_deco_mode_t mode = s_web_mode;
+            if (mode != deco_mode) {
+                deco_mode = mode;
+                led_deco_start(&deco, mode, count, esp_random);
+            }
+            led_deco_update(&deco, DISPLAY_PERIOD_MS, LED_MAX_BRIGHTNESS, colors);
+            // Zurück beim Signal wie nach "aus" sofort neue Funkel-Zyklen beginnen
+            palette_was_off = true;
         } else {
             showing_password = false;
+            deco_mode = LED_DECO_SIGNAL;
             // Neue Palette gilt ab dem nächsten Zyklus der jeweiligen LED
             sync_palette(&palette, &palette_version);
             twinkle_cfg.palette_count = palette.count;
@@ -617,6 +657,8 @@ void app_main(void)
         .led = s_led,
         .led_gpio_mask = LED_GPIO_ALLOWED,
         .version = app->version,
+        .get_mode = get_web_mode,
+        .set_mode = set_web_mode,
     };
     memcpy(web.own_mac, own_mac, sizeof(web.own_mac));
     // Empfänger haben kein Bluetooth -> Bereich auf der Seite weglassen

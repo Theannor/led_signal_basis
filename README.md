@@ -162,6 +162,21 @@ the count is divisible by 3 only (not by 4 or 5), 5 if divisible by 5 only,
 otherwise 4 (e.g. 16, 12, 15, 20, 24, or a count divisible by none of them).
 If the LEDs do not divide evenly, the first strands get one LED more.
 
+## Light modes on the web site
+
+The **Lichtmodus** page (`/modes`) shows the same six decoration modes as the
+push button, but with Wi-Fi, Bluetooth and ESP-NOW still running:
+
+- **Signal** (default) is the normal twinkling with the color palette; it is
+  not changed in any way.
+- A click on one of the six modes switches at once, without saving or restart.
+- **Signal wins:** a new color palette (web site, REST API, Bluetooth or
+  ESP-NOW) switches back to Signal right away.
+- Nothing is saved: after every restart Signal is active.
+- Status signals (AP password, green flash, blue search pulse) still come first.
+- The mode only applies to this lamp; ESP-NOW receivers keep twinkling with
+  the forwarded palette. On a receiver the page and the API answer 403.
+
 ## Web site
 
 | Mode | Address |
@@ -173,11 +188,13 @@ The start page (`/`) depends on the mode: as a Wi-Fi client it shows the
 **Farben** page, as an access point (also on ESP-NOW receivers) the **WLAN**
 settings, so a new device can be set up right away.
 
-A menu at the top switches between three pages:
+A menu at the top switches between four pages:
 
 - **Farben** (`/colors`): the color palette as round color swatches. Click a
   swatch to pick its color, "×" removes it, the dashed "+" adds a random
   color, then "Speichern". The page itself uses the REST API below.
+- **Lichtmodus** (`/modes`): one button per light mode, see
+  [Light modes on the web site](#light-modes-on-the-web-site).
 - **Status** (`/status`): mode, IP address, hostname, ESP-NOW MAC address and
   firmware version.
 - **Einstellungen**: the settings, split into subpages, see below.
@@ -188,7 +205,7 @@ over English, English otherwise, and German when the browser sends no language
 at all. The **DE | EN** switch in the header overrides this for that browser;
 it stores the choice in a cookie (`lang`, kept for one year). Messages after
 saving and the `error` texts of the REST API use the same language. The page
-names below are the German ones; in English they are **Colors**, **Status** and **Settings**.
+names below are the German ones; in English they are **Colors**, **Light mode**, **Status** and **Settings**.
 
 All pages share one stylesheet, `/style.css`, stored in flash and cached by
 the browser for an hour. It follows the light/dark setting of the device and
@@ -252,6 +269,17 @@ curl -X PUT -H 'Content-Type: application/json' \
      -d '{"colors":["#ff0000","#ff8000","#ffffff"]}' \
      http://led-signal-basis.local/api/colors
 ```
+
+### REST API: light mode
+
+```sh
+curl http://led-signal-basis.local/api/mode
+# {"mode":"signal"}
+curl -X PUT -H 'Content-Type: application/json' -d '{"mode":"snow"}' http://led-signal-basis.local/api/mode
+```
+
+Names: `signal`, `candle`, `stars`, `string`, `fade`, `snow`, `ember`. An
+unknown name or wrong JSON gives `400` with an `error` text.
 
 ### REST API: version
 
@@ -399,7 +427,7 @@ speed, default hostname, default Bluetooth name) are `#define`s at the top of `m
 | Path | Content |
 |------|---------|
 | `main/` | Application: settings, boot flow (client, AP or decoration mode), `display`, `deco` and `button` FreeRTOS tasks |
-| `components/led_signal/` | Hardware-independent logic: colors, rainbow and pulsing (`led_color.h`), twinkling (`led_twinkle.h`), decoration light modes (`led_deco.h`), button debouncing (`button_debounce.h`), color palette, its JSON and binary formats and checksum (`led_palette.h`), AP password (`led_password.h`), LED pin and count validation (`led_config.h`), Wi-Fi settings, AP SSID and Bluetooth name validation (`net_config.h`), form parsing and HTML pages (`web_form.h`), page language and messages in German and English (`web_lang.h`), ESP-NOW settings and MAC lists (`espnow_config.h`), ESP-NOW messages (`espnow_proto.h`), channel search (`espnow_scan.h`) |
+| `components/led_signal/` | Hardware-independent logic: colors, rainbow and pulsing (`led_color.h`), twinkling (`led_twinkle.h`), decoration light modes and their names/JSON for the REST API (`led_deco.h`), button debouncing (`button_debounce.h`), color palette, its JSON and binary formats and checksum (`led_palette.h`), AP password (`led_password.h`), LED pin and count validation (`led_config.h`), Wi-Fi settings, AP SSID and Bluetooth name validation (`net_config.h`), form parsing and HTML pages (`web_form.h`), page language and messages in German and English (`web_lang.h`), ESP-NOW settings and MAC lists (`espnow_config.h`), ESP-NOW messages (`espnow_proto.h`), channel search (`espnow_scan.h`) |
 | `components/button_input/` | Push button input: GPIO with internal pull-up, read the level (`button_input.h`) |
 | `components/led_output/` | Thin wrapper around the `espressif/led_strip` driver (SPI backend with DMA, so radio load does not cause flicker): `led_output_init()`, `led_output_show()` |
 | `components/password_store/` | Loads the AP password from NVS, or creates and saves a new one |
@@ -414,7 +442,7 @@ speed, default hostname, default Bluetooth name) are `#define`s at the top of `m
 | `components/wifi_ap/` | Starts the Wi-Fi access point, counts connected devices, remembers when the last one left, switches the access point off again |
 | `components/wifi_sta/` | Joins a Wi-Fi as client with timeout, reconnects after drop-outs |
 | `components/net_name/` | mDNS: `<hostname>.local` and the HTTP service; stop again |
-| `components/web_server/` | HTTP server: `GET /` start page (colors as client, Wi-Fi settings as access point), `GET /wifi`, `/ble`, `/espnow`, `/led` settings subpages, `GET /status` status page, `POST /config` save + restart, `GET /colors` palette page, `GET /style.css` stylesheet, `GET`/`PUT /api/colors` REST API, `POST /ble` Bluetooth name + restart, `POST /espnow` ESP-NOW role + restart, `POST /led` LED pin and count + restart, `GET /api/version` firmware version |
+| `components/web_server/` | HTTP server: `GET /` start page (colors as client, Wi-Fi settings as access point), `GET /wifi`, `/ble`, `/espnow`, `/led` settings subpages, `GET /status` status page, `POST /config` save + restart, `GET /colors` palette page, `GET /style.css` stylesheet, `GET`/`PUT /api/colors` REST API, `POST /ble` Bluetooth name + restart, `POST /espnow` ESP-NOW role + restart, `POST /led` LED pin and count + restart, `GET /api/version` firmware version, `GET /modes` light mode page, `GET`/`PUT /api/mode` light mode |
 | `docs/` | User guides for end users in German and English (Markdown) |
 | `tools/` | `ble_set_colors.py`: example Bluetooth client (Python, bleak); `project_version.cmake`: version number from the Git tag; `docs_pdf.cmake`, `docs_links_to_pdf.lua`, `docs_pdf_style.typ`: user guides as PDF |
 | `test/host/` | Unity + CMock tests that run on the Linux host, no board needed |

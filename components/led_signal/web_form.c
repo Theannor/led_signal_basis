@@ -6,6 +6,7 @@
 #include <string.h>
 #include "web_form.h"
 #include "led_config.h"
+#include "led_deco.h"
 #include "led_palette.h"
 #include "espnow_config.h"
 #include "net_config.h"
@@ -239,7 +240,13 @@ static const char STYLE_CSS[] =
     "margin:0;border-radius:50%;background:var(--card);color:var(--fg);"
     "border:1px solid var(--line);font-size:.75em;line-height:1}"
     ".sw .add{border:2px dashed var(--mut);background:none;color:var(--mut);"
-    "font-size:1.4em;line-height:1}";
+    "font-size:1.4em;line-height:1}"
+    // Lichtmodus-Seite: ein Knopf je Modus, der aktive in der Akzentfarbe
+    ".modes button{background:var(--bg);color:var(--fg);border:1px solid var(--line);"
+    "text-align:left;margin-top:.6em}"
+    ".modes button small{margin-top:.2em;font-weight:400}"
+    ".modes button.cur{background:var(--acc);color:#fff}"
+    ".modes button.cur small{color:#fff}";
 
 const char *web_style_css(void)
 {
@@ -250,6 +257,7 @@ const char *web_style_css(void)
 typedef enum {
     PAGE_SETTINGS,
     PAGE_COLORS,
+    PAGE_MODES,
     PAGE_STATUS,
 } page_t;
 
@@ -295,6 +303,13 @@ typedef struct {
     const char *js_saved;
     const char *js_error;
     const char *js_save_failed;
+    // Lichtmodus-Seite; Name und Beschreibung je Modus, Index = led_deco_mode_t
+    const char *modes;
+    const char *modes_intro;
+    const char *modes_hint;
+    const char *mode_name[LED_DECO_SIGNAL + 1];
+    const char *mode_desc[LED_DECO_SIGNAL + 1];
+    const char *js_mode_failed;        // im JavaScript (ohne ' und \)
 } page_text_t;
 
 static const page_text_t TEXT_DE = {
@@ -341,6 +356,29 @@ static const page_text_t TEXT_DE = {
     .js_saved = "Gespeichert.",
     .js_error = "Fehler.",
     .js_save_failed = "Speichern fehlgeschlagen.",
+    .modes = "Lichtmodus",
+    .modes_intro = "Wählt, was die Lampe zeigt. Ein Klick wirkt sofort.",
+    .modes_hint = "Eine neue Farbpalette (Webseite, Bluetooth oder ESP-NOW) schaltet zurück auf Signal. "
+                  "Nach einem Neustart ist immer Signal aktiv.",
+    .mode_name = {
+        [LED_DECO_SIGNAL] = "Signal",
+        [LED_DECO_CANDLE] = "Kerzenschein",
+        [LED_DECO_STARS] = "Goldene Sterne",
+        [LED_DECO_STRING] = "Bunte Lichterkette",
+        [LED_DECO_FADE] = "Rot-Gold-Grün",
+        [LED_DECO_SNOW] = "Schneefall",
+        [LED_DECO_EMBER] = "Kaminglut",
+    },
+    .mode_desc = {
+        [LED_DECO_SIGNAL] = "Die Farben der Palette funkeln (normaler Betrieb).",
+        [LED_DECO_CANDLE] = "Warmweiß, jede LED flackert leicht.",
+        [LED_DECO_STARS] = "Einzelne LEDs leuchten golden oder weiß auf.",
+        [LED_DECO_STRING] = "Rot, Grün, Gold und Blau in schrägen Streifen, langsam atmend.",
+        [LED_DECO_FADE] = "Langsamer Farbwechsel, der von unten nach oben steigt.",
+        [LED_DECO_SNOW] = "In jedem Strang fällt eine weiße Flocke nach unten.",
+        [LED_DECO_EMBER] = "Rot und Orange glimmen, unten am hellsten.",
+    },
+    .js_mode_failed = "Umschalten fehlgeschlagen.",
 };
 
 static const page_text_t TEXT_EN = {
@@ -387,6 +425,29 @@ static const page_text_t TEXT_EN = {
     .js_saved = "Saved.",
     .js_error = "Error.",
     .js_save_failed = "Saving failed.",
+    .modes = "Light mode",
+    .modes_intro = "Chooses what the lamp shows. A click takes effect at once.",
+    .modes_hint = "A new color palette (web site, Bluetooth or ESP-NOW) switches back to Signal. "
+                  "After a restart Signal is always active.",
+    .mode_name = {
+        [LED_DECO_SIGNAL] = "Signal",
+        [LED_DECO_CANDLE] = "Candlelight",
+        [LED_DECO_STARS] = "Golden stars",
+        [LED_DECO_STRING] = "Colored string",
+        [LED_DECO_FADE] = "Red-gold-green",
+        [LED_DECO_SNOW] = "Snowfall",
+        [LED_DECO_EMBER] = "Embers",
+    },
+    .mode_desc = {
+        [LED_DECO_SIGNAL] = "The palette colors twinkle (normal operation).",
+        [LED_DECO_CANDLE] = "Warm white, every LED flickers slightly.",
+        [LED_DECO_STARS] = "Single LEDs light up in gold or white.",
+        [LED_DECO_STRING] = "Red, green, gold and blue in diagonal stripes, slowly breathing.",
+        [LED_DECO_FADE] = "Slow color change that climbs from the bottom to the top.",
+        [LED_DECO_SNOW] = "In every strand a white flake falls down.",
+        [LED_DECO_EMBER] = "Red and orange glowing, brightest at the bottom.",
+    },
+    .js_mode_failed = "Switching failed.",
 };
 
 static const page_text_t *page_text(web_lang_t lang)
@@ -424,8 +485,9 @@ static bool append_head(char *buf, size_t len, size_t *pos, page_t page, bool sh
                   "</head><body><header><span class=\"brand\">" WEB_TITLE "</span><nav>",
                   web_lang_code(lang));
     if (ok && show_colors) {
-        ok = append(buf, len, pos, "<a href=\"/colors\"%s>%s</a>",
-                    page == PAGE_COLORS ? " class=\"cur\"" : "", t->colors);
+        ok = append(buf, len, pos, "<a href=\"/colors\"%s>%s</a><a href=\"/modes\"%s>%s</a>",
+                    page == PAGE_COLORS ? " class=\"cur\"" : "", t->colors,
+                    page == PAGE_MODES ? " class=\"cur\"" : "", t->modes);
     }
     return ok &&
            append(buf, len, pos,
@@ -675,4 +737,41 @@ int web_colors_page_render_lang(char *buf, size_t len, web_lang_t lang)
 int web_colors_page_render(char *buf, size_t len)
 {
     return web_colors_page_render_lang(buf, len, WEB_LANG_DE);
+}
+
+int web_modes_page_render_lang(char *buf, size_t len, web_lang_t lang)
+{
+    if (buf == NULL || len == 0) {
+        return -1;
+    }
+    const page_text_t *t = page_text(lang);
+    size_t pos = 0;
+    bool ok = append_head(buf, len, &pos, PAGE_MODES, true, lang, "/modes") &&
+              append(buf, len, &pos,
+                     "<h1>%s</h1><p id=\"msg\" class=\"msg\"></p>"
+                     "<div class=\"card modes\"><p>%s</p>",
+                     t->modes, t->modes_intro);
+    // Signal zuerst, dann die Deko-Modi in der Reihenfolge des Tasters
+    for (unsigned i = 0; ok && i <= LED_DECO_SIGNAL; i++) {
+        unsigned m = (i + LED_DECO_SIGNAL) % (LED_DECO_SIGNAL + 1);
+        ok = append(buf, len, &pos, "<button type=\"button\" data-m=\"%s\">%s<small>%s</small></button>",
+                    led_deco_mode_name((led_deco_mode_t)m), t->mode_name[m], t->mode_desc[m]);
+    }
+    // Die Seite liest und setzt den Modus über GET/PUT /api/mode
+    ok = ok && append(buf, len, &pos,
+        "<small>%s</small></div>"
+        "<script>"
+        "var B=document.querySelectorAll('.modes button'),M=document.getElementById('msg');"
+        "function msg(t,e){M.textContent=t;M.className='msg'+(e?' err':'')}"
+        "function show(m){B.forEach(function(b){b.className=b.dataset.m==m?'cur':''})}"
+        "fetch('/api/mode').then(function(r){return r.json()})"
+        ".then(function(j){show(j.mode)}).catch(function(){msg('%s',1)});"
+        "B.forEach(function(b){b.onclick=function(){"
+        "fetch('/api/mode',{method:'PUT',headers:{'Content-Type':'application/json'},"
+        "body:JSON.stringify({mode:b.dataset.m})}).then(function(r){return r.json().then(function(j){"
+        "if(r.ok){show(j.mode);msg('')}else msg(j.error||'%s',1)})})"
+        ".catch(function(){msg('%s',1)})}});"
+        "</script></main></body></html>",
+        t->modes_hint, t->js_load_failed, t->js_error, t->js_mode_failed);
+    return ok ? (int)pos : -1;
 }

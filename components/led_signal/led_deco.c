@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Theannor
+#include <stdio.h>
+#include <string.h>
 #include "led_deco.h"
 
 // Farben bei voller Helligkeit (vor der Begrenzung auf die Maximalhelligkeit)
@@ -194,6 +196,98 @@ void led_deco_position(size_t count, size_t index, uint8_t *group, uint8_t *heig
     *length = (uint8_t)len;
     // Gerade Gruppen von unten nach oben, ungerade von oben nach unten
     *height = (uint8_t)(g % 2 == 0 ? pos : len - 1 - pos);
+}
+
+// Namen für die REST-API, Index = led_deco_mode_t (LED_DECO_SIGNAL zuletzt)
+static const char *const MODE_NAMES[LED_DECO_MODE_COUNT + 1] = {
+    [LED_DECO_CANDLE] = "candle",
+    [LED_DECO_STARS] = "stars",
+    [LED_DECO_STRING] = "string",
+    [LED_DECO_FADE] = "fade",
+    [LED_DECO_SNOW] = "snow",
+    [LED_DECO_EMBER] = "ember",
+    [LED_DECO_SIGNAL] = "signal",
+};
+
+const char *led_deco_mode_name(led_deco_mode_t mode)
+{
+    if ((unsigned)mode > LED_DECO_SIGNAL) {
+        return NULL;
+    }
+    return MODE_NAMES[mode];
+}
+
+bool led_deco_mode_from_name(const char *name, led_deco_mode_t *out)
+{
+    if (name == NULL || out == NULL) {
+        return false;
+    }
+    for (unsigned m = 0; m <= LED_DECO_SIGNAL; m++) {
+        if (strcmp(name, MODE_NAMES[m]) == 0) {
+            *out = (led_deco_mode_t)m;
+            return true;
+        }
+    }
+    return false;
+}
+
+int led_deco_mode_to_json(led_deco_mode_t mode, char *buf, size_t len)
+{
+    const char *name = led_deco_mode_name(mode);
+    if (name == NULL || buf == NULL || len == 0) {
+        return -1;
+    }
+    int n = snprintf(buf, len, "{\"mode\":\"%s\"}", name);
+    return (n < 0 || (size_t)n >= len) ? -1 : n;
+}
+
+// Überspringt Leerraum (Leerzeichen, Tab, Zeilenumbruch)
+static const char *skip_ws(const char *p)
+{
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') {
+        p++;
+    }
+    return p;
+}
+
+bool led_deco_mode_from_json(const char *json, led_deco_mode_t *out)
+{
+    if (json == NULL || out == NULL) {
+        return false;
+    }
+    static const char key[] = "\"mode\"";
+    const char *p = skip_ws(json);
+    if (*p != '{') {
+        return false;
+    }
+    p = skip_ws(p + 1);
+    if (strncmp(p, key, sizeof(key) - 1) != 0) {
+        return false;
+    }
+    p = skip_ws(p + sizeof(key) - 1);
+    if (*p != ':') {
+        return false;
+    }
+    p = skip_ws(p + 1);
+    if (*p != '"') {
+        return false;
+    }
+    p++;
+    // Name bis zum schließenden Anführungszeichen; längere Namen gibt es nicht
+    char name[LED_DECO_NAME_MAX + 1];
+    size_t n = 0;
+    while (*p != '"') {
+        if (*p == '\0' || n >= LED_DECO_NAME_MAX) {
+            return false;
+        }
+        name[n++] = *p++;
+    }
+    name[n] = '\0';
+    p = skip_ws(p + 1);
+    if (*p != '}' || *skip_ws(p + 1) != '\0') {
+        return false;
+    }
+    return led_deco_mode_from_name(name, out);
 }
 
 bool led_deco_boot_requested(uint32_t marker, bool software_reset)

@@ -30,6 +30,14 @@ typedef enum {
     LED_DECO_MODE_COUNT
 } led_deco_mode_t;
 
+// Kein Deko-Modus: normales Signal (Funkeln mit Palette); nur für die Auswahl
+// per Webseite, nie an led_deco_start() übergeben
+#define LED_DECO_SIGNAL  LED_DECO_MODE_COUNT
+
+// Längster Modusname (ohne Nullbyte) und Puffergröße für led_deco_mode_to_json()
+#define LED_DECO_NAME_MAX  6
+#define LED_DECO_JSON_MAX  (sizeof("{\"mode\":\"\"}") + LED_DECO_NAME_MAX)
+
 // Langsames Wandern der Helligkeit einer LED von from nach to (Kerze, Glut)
 typedef struct {
     uint8_t from;
@@ -74,6 +82,21 @@ size_t led_deco_group_count(size_t count);
 // Gruppen je eine LED mehr. Gerade Gruppen (0, 2, ...) laufen nach oben,
 // ungerade nach unten.
 void led_deco_position(size_t count, size_t index, uint8_t *group, uint8_t *height, uint8_t *length);
+
+// Name des Modus für die REST-API: "signal" (LED_DECO_SIGNAL), "candle", "stars",
+// "string", "fade", "snow", "ember"; NULL bei ungültigem Wert
+const char *led_deco_mode_name(led_deco_mode_t mode);
+
+// Modus zum Namen (genau, Kleinbuchstaben), auch "signal". false bei unbekanntem Namen oder NULL.
+bool led_deco_mode_from_name(const char *name, led_deco_mode_t *out);
+
+// Baut {"mode":"<name>"} nach buf. Gibt die Länge zurück, -1 bei ungültigem
+// Modus oder zu kleinem buf.
+int led_deco_mode_to_json(led_deco_mode_t mode, char *buf, size_t len);
+
+// Liest {"mode":"<name>"} (Leerraum erlaubt, kein weiterer Schlüssel).
+// false bei anderem Format oder unbekanntem Namen; out bleibt dann unverändert.
+bool led_deco_mode_from_json(const char *json, led_deco_mode_t *out);
 
 // Nächster Modus; nach dem letzten wieder der erste
 led_deco_mode_t led_deco_next(led_deco_mode_t mode);

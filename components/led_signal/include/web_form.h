@@ -75,6 +75,11 @@ int web_colors_page_render_lang(char *buf, size_t len, web_lang_t lang);
 // Wie web_colors_page_render_lang(), auf Deutsch
 int web_colors_page_render(char *buf, size_t len);
 
+// Baut die Lichtmodus-Seite (mit Menü) in der Sprache lang nach buf: je Modus
+// (Signal und die Deko-Modi) ein Knopf. Die Seite liest und setzt den Modus per
+// JavaScript über GET/PUT /api/mode. Gibt die Länge zurück, -1 wenn buf zu klein ist.
+int web_modes_page_render_lang(char *buf, size_t len, web_lang_t lang);
+
 // Baut {"version":"<version>"} nach buf. Gibt die Länge zurück, -1 wenn buf
 // zu klein ist oder version NULL ist bzw. Anführungszeichen, Backslash oder Steuerzeichen enthält.
 int web_version_json(const char *version, char *buf, size_t len);

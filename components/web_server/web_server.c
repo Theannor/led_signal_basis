@@ -17,7 +17,7 @@
 // Grenzen für Anfrage und Antwort
 #define WEB_BODY_MAX   768   // ESP-NOW-Liste: bis zu 10 URL-kodierte MAC-Adressen
 #define WEB_PAGE_MAX   6144
-#define WEB_URI_MAX    16    // Platz für Seiten-Handler
+#define WEB_URI_MAX    20    // Platz für Seiten-Handler
 #define WEB_JSON_MAX   256   // reicht für LED_PALETTE_MAX Farben
 #define WEB_VERSION_UNKNOWN  "0+unknown"   // wenn ctx.version fehlt
 #define WEB_CSS_CACHE  "max-age=3600"  // Stylesheet eine Stunde im Browser-Cache
@@ -186,7 +186,10 @@ static esp_err_t handle_get_led_page(httpd_req_t *req)
     return send_page(req, "200 OK", WEB_SETTINGS_LED, WEB_MSG_NONE, false);
 }
 
-static esp_err_t handle_get_colors_page(httpd_req_t *req)
+// Seite ohne Formulardaten (Farben, Lichtmodus) in der Sprache der Anfrage senden;
+// im Empfänger-Modus stattdessen die Einstellungen mit Hinweis (403)
+static esp_err_t send_lang_page(httpd_req_t *req, int (*render)(char *, size_t, web_lang_t),
+                                const char *name)
 {
     if (s_ctx.receiver_mode) {
         return send_page(req, "403 Forbidden", WEB_SETTINGS_WIFI, WEB_MSG_RECEIVER, true);
@@ -196,10 +199,10 @@ static esp_err_t handle_get_colors_page(httpd_req_t *req)
     if (page == NULL) {
         return ESP_ERR_NO_MEM;
     }
-    int len = web_colors_page_render_lang(page, WEB_PAGE_MAX, lang);
+    int len = render(page, WEB_PAGE_MAX, lang);
     esp_err_t err;
     if (len < 0) {
-        ESP_LOGE(TAG, "Farben-Seite passt nicht in den Puffer");
+        ESP_LOGE(TAG, "%s passt nicht in den Puffer", name);
         err = ESP_FAIL;
     } else {
         httpd_resp_set_status(req, "200 OK");
@@ -208,6 +211,16 @@ static esp_err_t handle_get_colors_page(httpd_req_t *req)
     }
     free(page);
     return err;
+}
+
+static esp_err_t handle_get_colors_page(httpd_req_t *req)
+{
+    return send_lang_page(req, web_colors_page_render_lang, "Farben-Seite");
+}
+
+static esp_err_t handle_get_modes_page(httpd_req_t *req)
+{
+    return send_lang_page(req, web_modes_page_render_lang, "Lichtmodus-Seite");
 }
 
 // Stylesheet aus dem Flash senden; der Browser darf es zwischenspeichern
@@ -499,6 +512,45 @@ static esp_err_t handle_put_api_colors(httpd_req_t *req)
     return send_palette(req);
 }
 
+// Aktuellen Lichtmodus als {"mode":"..."} senden
+static esp_err_t send_mode(httpd_req_t *req)
+{
+    char json[LED_DECO_JSON_MAX];
+    led_deco_mode_t mode = s_ctx.get_mode != NULL ? s_ctx.get_mode() : LED_DECO_SIGNAL;
+    if (led_deco_mode_to_json(mode, json, sizeof(json)) < 0) {
+        ESP_LOGE(TAG, "Lichtmodus %d ungültig", (int)mode);
+        return send_json_error(req, "500 Internal Server Error", WEB_MSG_INTERNAL);
+    }
+    return send_json(req, "200 OK", json);
+}
+
+static esp_err_t handle_get_api_mode(httpd_req_t *req)
+{
+    if (s_ctx.receiver_mode) {
+        return send_json_error(req, "403 Forbidden", WEB_MSG_RECEIVER);
+    }
+    return send_mode(req);
+}
+
+static esp_err_t handle_put_api_mode(httpd_req_t *req)
+{
+    if (s_ctx.receiver_mode) {
+        return send_json_error(req, "403 Forbidden", WEB_MSG_RECEIVER);
+    }
+    char body[WEB_BODY_MAX];
+    if (!read_body(req, body, sizeof(body))) {
+        return send_json_error(req, "400 Bad Request", WEB_MSG_BAD_REQUEST);
+    }
+    led_deco_mode_t mode;
+    if (!led_deco_mode_from_json(body, &mode)) {
+        return send_json_error(req, "400 Bad Request", WEB_MSG_MODE);
+    }
+    if (s_ctx.set_mode != NULL) {
+        s_ctx.set_mode(mode);
+    }
+    return send_mode(req);
+}
+
 esp_err_t web_server_start(const web_server_ctx_t *ctx)
 {
     if (ctx == NULL || s_server != NULL) {
@@ -538,6 +590,9 @@ esp_err_t web_server_start(const web_server_ctx_t *ctx)
         {.uri = "/led", .method = HTTP_GET, .handler = handle_get_led_page},
         {.uri = "/led", .method = HTTP_POST, .handler = handle_post_led},
         {.uri = "/api/version", .method = HTTP_GET, .handler = handle_get_api_version},
+        {.uri = "/modes", .method = HTTP_GET, .handler = handle_get_modes_page},
+        {.uri = "/api/mode", .method = HTTP_GET, .handler = handle_get_api_mode},
+        {.uri = "/api/mode", .method = HTTP_PUT, .handler = handle_put_api_mode},
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]) && err == ESP_OK; i++) {
         err = httpd_register_uri_handler(s_server, &uris[i]);

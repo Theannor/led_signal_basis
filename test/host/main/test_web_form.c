@@ -104,8 +104,9 @@ static void test_status_page_menu_and_escape(void)
         .client_mode = false, .ip = NULL, .hostname = "<h>", .ssid = "Heim",
     };
     TEST_ASSERT_GREATER_THAN(0, web_status_page_render(buf, sizeof(buf), &info));
-    // Menü: Farben | Status | Einstellungen, Status markiert, Schalter führt auf /status
+    // Menü: Farben | Lichtmodus | Status | Einstellungen, Status markiert, Schalter führt auf /status
     TEST_ASSERT_NOT_NULL(strstr(buf, "<nav><a href=\"/colors\">Farben</a>"
+                                     "<a href=\"/modes\">Lichtmodus</a>"
                                      "<a href=\"/status\" class=\"cur\">Status</a>"
                                      "<a href=\"/wifi\">Einstellungen</a></nav>"));
     TEST_ASSERT_NOT_NULL(strstr(buf, "<a href=\"/status\" title=\"English\""));

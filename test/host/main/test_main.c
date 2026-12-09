@@ -49,6 +49,7 @@ void run_web_version_tests(void);
 void run_web_lang_tests(void);
 void run_led_deco_tests(void);
 void run_button_tests(void);
+void run_web_modes_tests(void);
 
 void setUp(void)
 {
@@ -132,5 +133,6 @@ void app_main(void)
     run_web_lang_tests();
     run_led_deco_tests();
     run_button_tests();
+    run_web_modes_tests();
     exit(UNITY_END());
 }
