@@ -183,8 +183,10 @@ and shows its own ESP-NOW MAC address, which is also listed on the Status page.
 
 The **LED-Strip** subpage sets the data pin and the number of LEDs. It is
 shown in every mode, also on ESP-NOW receivers. The pin is picked from a list
-of pins that are safe to use: ESP32-C3 GPIO 0, 1, 3–7, 10 (no strapping, flash,
-USB or UART pins) and classic ESP32 GPIO 4, 13, 14, 16–19, 21–23, 25–27, 32, 33.
+of pins that are safe to use: ESP32-C3 GPIO 0, 1, 3, 5–7, 10 (no strapping, flash,
+USB or UART pins) and classic ESP32 GPIO 13, 14, 16–19, 21–23, 25–27, 32, 33.
+GPIO4 is reserved on both chips for a push button to GND (internal pull-up).
+If the strip was set to GPIO4 by an older version, it falls back to the default pin.
 The number of LEDs is 1–25; more LEDs need more current than USB can supply.
 Both values take effect after the restart.
 

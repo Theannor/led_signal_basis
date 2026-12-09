@@ -42,14 +42,18 @@
 // Datenleitung des WS2812B-Strips, wenn nichts gespeichert ist
 #define LED_GPIO_DEFAULT    21
 // Wählbare GPIOs: ohne Flash (6..11), Strapping (0, 2, 5, 12, 15),
-// UART0 (1, 3) und reine Eingänge (34..39)
-#define LED_GPIO_ALLOWED    (G(4) | G(13) | G(14) | G(16) | G(17) | G(18) | G(19) | G(21) | \
+// UART0 (1, 3), reine Eingänge (34..39) und Taster (4)
+#define LED_GPIO_ALLOWED    (G(13) | G(14) | G(16) | G(17) | G(18) | G(19) | G(21) | \
                              G(22) | G(23) | G(25) | G(26) | G(27) | G(32) | G(33))
 #else
 #define LED_GPIO_DEFAULT    10
-// ESP32-C3: ohne Strapping (2, 8, 9), Flash (12..17), USB (18, 19) und UART0 (20, 21)
-#define LED_GPIO_ALLOWED    (G(0) | G(1) | G(3) | G(4) | G(5) | G(6) | G(7) | G(10))
+// ESP32-C3: ohne Strapping (2, 8, 9), Flash (12..17), USB (18, 19), UART0 (20, 21)
+// und Taster (4)
+#define LED_GPIO_ALLOWED    (G(0) | G(1) | G(3) | G(5) | G(6) | G(7) | G(10))
 #endif
+// Eingang für einen Taster nach GND (interner Pull-up), auf beiden Chips gleich;
+// GPIO4 ist dort weder Strapping- noch Flash-Pin und hat einen internen Pull-up
+#define BUTTON_GPIO         4
 #define LED_COUNT_DEFAULT   16  // Anzahl LEDs, wenn nichts gespeichert ist
 #define LED_MAX_BRIGHTNESS  25  // Obergrenze wegen USB-Versorgung (von 255)
 
@@ -104,6 +108,7 @@
 _Static_assert(LED_COUNT_DEFAULT >= LED_CONFIG_COUNT_MIN && LED_COUNT_DEFAULT <= LED_CONFIG_COUNT_MAX,
                "LED_COUNT_DEFAULT außerhalb des erlaubten Bereichs");
 _Static_assert((LED_GPIO_ALLOWED & G(LED_GPIO_DEFAULT)) != 0, "LED_GPIO_DEFAULT nicht wählbar");
+_Static_assert((LED_GPIO_ALLOWED & G(BUTTON_GPIO)) == 0, "BUTTON_GPIO darf nicht als LED-Pin wählbar sein");
 
 static const char *TAG = "main";
 
