@@ -6,6 +6,7 @@ Part of the LED signal project:
 
 - **led_signal_basis** (this repository) – the firmware
 - [led_signal_crystals](https://codeberg.org/Theannor/led_signal_crystals) – 3D-printed crystal case for a 4 × 4 LED matrix
+- [led_signal_xmas_tree](https://github.com/Theannor/led_signal_xmas_tree) – 3D-printed LED Christmas tree (OpenSCAD), ESP32 hidden in the flower pot
 - [led_signal_desktop_ble_controller](https://codeberg.org/Theannor/led_signal_desktop_ble_controller) – desktop app that sends your PC's status
   (muted, VPN, screen unlocked) to the lamp over Bluetooth or the REST API
 
