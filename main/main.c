@@ -59,7 +59,7 @@
 // GPIO4 ist dort weder Strapping- noch Flash-Pin und hat einen internen Pull-up
 #define BUTTON_GPIO         4
 #define LED_COUNT_DEFAULT   24  // Anzahl LEDs, wenn nichts gespeichert ist
-#define LED_MAX_BRIGHTNESS  25  // Obergrenze wegen USB-Versorgung (von 255)
+#define LED_MAX_BRIGHTNESS  35  // Obergrenze wegen USB-Versorgung (von 255)
 
 // Eigener Access Point (wenn kein Client-WLAN erreichbar ist)
 #define AP_SSID_PREFIX      "led_signal_basis"  // + "-" + letzte MAC-Stellen

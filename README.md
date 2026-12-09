@@ -15,7 +15,7 @@ own access point and blinks the password on the strip. In both modes a small
 web site lets you set the Wi-Fi to join and the twinkle colors. The colors can
 also be set over **Bluetooth LE** (see below). Several strips can be linked
 with **ESP-NOW**: one gateway forwards its colors to receivers (see below).
-Brightness is capped at 25/255.
+Brightness is capped at 35/255.
 
 A step-by-step guide for non-technical users, in German and English, is in
 [docs/](docs/README.md): first the light modes with the push button (the main
@@ -153,7 +153,7 @@ The button is debounced in software (it must be pressed steadily for 40 ms).
 | 5 | Snowfall | Faint cool blue-white; in every strand a white flake with a soft tail falls from top to bottom (0.4 s per LED), then a pause of 3–9 s |
 | 6 | Embers | Red and orange glowing irregularly, like a fireplace; brightest and most orange at the bottom |
 
-All modes use the same brightness cap (25/255) and change slowly; nothing
+All modes use the same brightness cap (35/255) and change slowly; nothing
 blinks hard.
 
 **Strands:** the strip hangs on the tree in vertical strands that zigzag: the
@@ -417,7 +417,7 @@ the next restart (see [Bluetooth](#bluetooth)).
 - WS2812B strip with 1–25 LEDs, GRB color order. By default 24 LEDs with data on
   GPIO10 (classic ESP32: GPIO21); pin and count can be changed on the web site
 - A classic ESP32 works too (separate build, see "Build and flash")
-- The strip is powered over USB, so brightness is capped at 25/255
+- The strip is powered over USB, so brightness is capped at 35/255
 - Optional: push button from GPIO4 to GND for the decoration mode (both chips)
 
 All fixed settings (default pin and LED count, selectable pins, brightness, timeouts, AP channel, animation
