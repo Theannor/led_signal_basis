@@ -1,9 +1,14 @@
-# LED lamp: Wi-Fi setup
+# LED lamp: User guide
 
-[Deutsche Version](anleitung-wlan.md)
+[Deutsche Version](anleitung.md)
 
-This guide explains step by step how to connect to your LED lamp for the first
-time and then put it on your home Wi-Fi. No technical knowledge needed.
+Your LED lamp is above all a cosy Christmas light: at the press of a button it
+glows in six calm light modes, with no setup at all. **Part 1** shows how.
+
+If you also want to control the lamp with a phone or laptop (choose colors,
+switch light modes in the browser), connect it to your home Wi-Fi once.
+**Part 2** explains this step by step. You need no technical knowledge for
+either.
 
 ## Your details
 
@@ -14,7 +19,69 @@ time and then put it on your home Wi-Fi. No technical knowledge needed.
 
 In this guide, **`<hostname>`** stands for the hostname you wrote down here.
 
-## What you need
+## Part 1: Light modes with the button
+
+### Switch on and start a light mode
+
+1. Plug the USB cable into the lamp and into a USB power adapter
+   (e.g. a phone charger).
+2. The lamp starts in normal operation. If it is not set up on your Wi-Fi yet,
+   it blinks white and in colors (that is its Wi-Fi password, see part 2);
+   otherwise it twinkles in colors.
+3. Press the button **once, briefly**. The lamp restarts and after about a
+   second glows in the first light mode: **Candlelight**.
+
+### Change the light mode
+
+Every further short press switches to the next light mode. After the sixth,
+the first one comes again.
+
+| No. | Light mode | What it looks like |
+|:----|:-----------|:-------------------|
+| 1 | Candlelight | Warm white; every LED flickers slightly and slowly on its own, like many small candles |
+| 2 | Golden stars | Soft warm white; now and then a single LED slowly lights up in gold or white |
+| 3 | Colored string | Red, green, gold and blue in diagonal stripes around the tree; the colors slowly get brighter and dimmer |
+| 4 | Red-gold-green | The whole tree changes color very slowly; the change moves from the bottom to the top |
+| 5 | Snowfall | Faint, cool blue-white; in every LED strand a white flake falls from top to bottom now and then |
+| 6 | Embers | Red and orange glowing irregularly, brightest at the bottom |
+
+All light modes change slowly and gently; nothing blinks hectically.
+
+### Back to normal operation
+
+Unplug the USB cable briefly and plug it back in. The lamp does not remember
+the light mode: after plugging in it is always in normal operation, and the
+next press starts with Candlelight again.
+
+### Good to know
+
+- While a light mode started with the button is running, the lamp's Wi-Fi and
+  Bluetooth are off. Its page in the browser cannot be reached then.
+- The light modes are made for LEDs that hang on the tree in vertical strands,
+  alternately from the bottom up and from the top down. If they hang
+  differently, the snow, for example, does not fall downwards.
+
+### Light modes in the browser
+
+Once the lamp is set up on your Wi-Fi (part 2), you can also choose the light
+modes in the browser. Wi-Fi and Bluetooth stay on.
+
+1. Open `http://<hostname>.local` in the browser
+   (see "Finding the lamp later" in part 2).
+2. Tap **Light mode** in the menu at the top.
+3. Tap a light mode. It shows on the lamp right away.
+   **Signal** is normal operation: the lamp twinkles in its colors.
+
+If someone chooses new colors (in the browser or via Bluetooth), the lamp
+switches back to **Signal** by itself. After unplugging and plugging in,
+**Signal** is active again, too.
+
+## Part 2: Wi-Fi setup (optional)
+
+You only need this part if you want to control the lamp with a phone or
+laptop. The light modes with the button work without it.
+
+### What you need
 
 - the LED lamp with its USB cable and a USB power adapter (e.g. a phone charger)
 - a smartphone, tablet or laptop with Wi-Fi
@@ -26,7 +93,7 @@ In this guide, **`<hostname>`** stands for the hostname you wrote down here.
 > offer one. If your router shows two networks (e.g. "MyWiFi" and "MyWiFi-5G"),
 > use the one **without** "5G".
 
-## Overview
+### Overview
 
 1. Switch the lamp on: it opens a small Wi-Fi of its own.
 2. Read the password of that Wi-Fi from the lamp: it is blinked in colors.
@@ -35,7 +102,7 @@ In this guide, **`<hostname>`** stands for the hostname you wrote down here.
 5. Enter your home Wi-Fi in the browser and choose a name for the lamp.
 6. Done: the lamp joins your Wi-Fi and twinkles.
 
-## Step 1: Switch the lamp on
+### Step 1: Switch the lamp on
 
 Plug the USB cable into the lamp and into the power adapter.
 
@@ -43,7 +110,7 @@ The very first time, the lamp does not know your Wi-Fi yet. So it opens **its
 own Wi-Fi** for you to set it up. You can tell because all LEDs **blink white
 and in colors together**: the lamp is showing you its password.
 
-## Step 2: Read the password from the lamp
+### Step 2: Read the password from the lamp
 
 The password has **16 letters**, and each letter is **r**, **g** or **b**:
 
@@ -81,7 +148,7 @@ Write the password in **lower case** and **without spaces**.
 > The password always stays the same, also after switching the lamp off and
 > on. Keep the note in a safe place.
 
-## Step 3: Join the lamp's Wi-Fi
+### Step 3: Join the lamp's Wi-Fi
 
 1. Open the **Wi-Fi settings** on your phone or laptop (where you usually pick
    a Wi-Fi).
@@ -100,7 +167,7 @@ starts to twinkle in colors. That's how you know the connection worked.
 - If the page in the next step does not load, switch **mobile data** off for a
   moment. Some phones otherwise try to open the page over the mobile network.
 
-## Step 4: Set the number of LEDs
+### Step 4: Set the number of LEDs
 
 The lamp needs to know how many LEDs it has. From the factory it is set to
 **16**. If [Your details](#your-details) shows a different number, set it here,
@@ -123,7 +190,7 @@ otherwise some LEDs stay dark. If it says 16, you can skip this step.
 The lamp restarts and then blinks its password again. Your phone usually
 reconnects to the lamp's Wi-Fi by itself; if not, pick it again as in step 3.
 
-## Step 5: Enter your home Wi-Fi
+### Step 5: Enter your home Wi-Fi
 
 1. Open **`http://192.168.4.1`** in the browser (as in step 4). The Wi-Fi
    settings appear. (If you are on another page, tap **Settings** at the top, then
@@ -155,7 +222,7 @@ The page says "Saved. The device is restarting …". The lamp now restarts. Its
 Wi-Fi disappears, and your phone goes back to your home Wi-Fi by itself (or you
 pick it again).
 
-## Step 6: Did it work?
+### Step 6: Did it work?
 
 Watch the lamp for about 20 seconds:
 
@@ -166,7 +233,7 @@ Watch the lamp for about 20 seconds:
 
 From now on the lamp joins your Wi-Fi by itself every time it is switched on.
 
-## Finding the lamp later
+### Finding the lamp later
 
 When your phone or laptop is on the same Wi-Fi as the lamp, open this in the
 browser:
@@ -177,7 +244,8 @@ Replace `<hostname>` with the name from [Your details](#your-details).
 Example: hostname `livingroom` → `http://livingroom.local`. If you did not
 change the hostname, the address is `http://led-signal-basis.local`.
 
-There you can, for example, set the lamp's colors. Under **Settings** →
+There you can, for example, set the lamp's colors or choose a light mode
+under **Light mode** (see part 1). Under **Settings** →
 **Wi-Fi** you can still change the hostname later, and under **Settings** →
 **LED strip** the number of LEDs.
 
@@ -235,6 +303,15 @@ lamp is already on your Wi-Fi, at `http://<hostname>.local` → **Settings** →
 Nothing to do: if the lamp can't find your Wi-Fi any more, it restarts after
 about 2 minutes and opens its own Wi-Fi again. Then set it up again from
 **step 2**; you can skip step 4.
+
+**The button does not react.**
+Press it briefly but firmly. If that does not help, unplug the USB cable
+briefly, plug it back in and try again.
+
+**The lamp suddenly glows in a light mode and its page in the browser cannot be
+reached.**
+Someone pressed the button; in a light mode started with the button, Wi-Fi and
+Bluetooth are off. Unplug the USB cable briefly and plug it back in.
 
 **Good to know:** Anyone on the same Wi-Fi can open the lamp's page and change
 the settings. There is no login.

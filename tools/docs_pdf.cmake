@@ -8,7 +8,7 @@
 # Erwartet PROJECT_VER (tools/project_version.cmake).
 
 # Anleitungen (ohne .md) und ihre Sprache, gleiche Reihenfolge
-set(DOCS_PDF_NAMES     anleitung-wlan user-guide-wifi)
+set(DOCS_PDF_NAMES     anleitung user-guide)
 set(DOCS_PDF_LANGS     de             en)
 set(DOCS_PDF_SRC_DIR   "${CMAKE_CURRENT_LIST_DIR}/../docs")
 set(DOCS_PDF_OUT_DIR   "${CMAKE_BINARY_DIR}/docs")

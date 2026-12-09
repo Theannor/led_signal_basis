@@ -17,8 +17,9 @@ also be set over **Bluetooth LE** (see below). Several strips can be linked
 with **ESP-NOW**: one gateway forwards its colors to receivers (see below).
 Brightness is capped at 25/255.
 
-A step-by-step Wi-Fi setup guide for non-technical users, in German and
-English, is in [docs/](docs/README.md); the build also turns it into PDFs
+A step-by-step guide for non-technical users, in German and English, is in
+[docs/](docs/README.md): first the light modes with the push button (the main
+use), then the optional Wi-Fi setup; the build also turns it into PDFs
 (see [User guides as PDF](#user-guides-as-pdf)).
 
 ## Install a release on the ESP32
@@ -42,8 +43,8 @@ it over USB. Every release has two files per chip:
   once; see [The board does not boot after an update](#the-board-does-not-boot-after-an-update).
 
 `SHA256SUMS` lists the checksums of all files (`sha256sum -c SHA256SUMS`).
-The Wi-Fi setup guide for end users is attached as PDF, too
-(`anleitung-wlan.pdf` in German, `user-guide-wifi.pdf` in English; the version
+The user guide for end users (light modes, Wi-Fi setup) is attached as PDF, too
+(`anleitung.pdf` in German, `user-guide.pdf` in English; the version
 is on the title page).
 
 **Option A: in the browser** (Chrome or Edge, nothing to install)
@@ -468,7 +469,7 @@ idf.py -B build_esp32 -D SDKCONFIG=sdkconfig.esp32 -p /dev/ttyACM0 flash
 ### User guides as PDF
 
 Every build also turns the user guides in `docs/` into PDFs in `build/docs/`
-(`anleitung-wlan.pdf`, `user-guide-wifi.pdf`), with the firmware version as
+(`anleitung.pdf`, `user-guide.pdf`), with the firmware version as
 subtitle. They are only rebuilt when a guide, the style or the version changes.
 This needs [Pandoc](https://pandoc.org/) and [Typst](https://typst.app/)
 (Arch: `pacman -S pandoc-cli typst`). Without them the build prints
@@ -533,7 +534,7 @@ cp build/led_signal_basis.bin     dist/led_signal_basis-$V-esp32c3-app.bin
 cp build_esp32/merged-binary.bin  dist/led_signal_basis-$V-esp32-full.bin
 cp build_esp32/led_signal_basis.bin dist/led_signal_basis-$V-esp32-app.bin
 # Guides without version in the name, so the links between them work
-cp build/docs/anleitung-wlan.pdf build/docs/user-guide-wifi.pdf dist/
+cp build/docs/anleitung.pdf build/docs/user-guide.pdf dist/
 (cd dist && sha256sum *.bin *.pdf > SHA256SUMS)
 
 git push origin main v2026.1

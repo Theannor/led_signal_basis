@@ -1,10 +1,15 @@
-# LED-Lampe: Einrichtung im WLAN
+# LED-Lampe: Anleitung
 
-[English version](user-guide-wifi.md)
+[English version](user-guide.md)
 
-Diese Anleitung erklärt Schritt für Schritt, wie Sie sich zum ersten Mal mit
-Ihrer LED-Lampe verbinden und sie dann mit Ihrem WLAN zu Hause verbinden.
-Technisches Vorwissen brauchen Sie nicht.
+Ihre LED-Lampe ist vor allem eine stimmungsvolle Weihnachtsbeleuchtung: Auf
+Tastendruck leuchtet sie in sechs ruhigen Lichtmodi, ganz ohne Einrichtung.
+Wie das geht, steht in **Teil 1**.
+
+Möchten Sie die LED-Lampe zusätzlich mit Handy oder Laptop steuern (Farben
+wählen, Lichtmodi im Browser umschalten), verbinden Sie sie einmal mit Ihrem
+WLAN zu Hause. Das erklärt **Teil 2** Schritt für Schritt. Technisches
+Vorwissen brauchen Sie für beides nicht.
 
 ## Ihre Angaben
 
@@ -16,7 +21,69 @@ Technisches Vorwissen brauchen Sie nicht.
 In dieser Anleitung steht **`<Hostname>`** für den Hostnamen, den Sie hier
 eingetragen haben.
 
-## Was Sie brauchen
+## Teil 1: Lichtmodi per Taster
+
+### Einschalten und Lichtmodus starten
+
+1. Stecken Sie das USB-Kabel in die LED-Lampe und in ein USB-Netzteil
+   (z. B. ein Handy-Ladegerät).
+2. Die LED-Lampe startet im normalen Betrieb. Ist sie noch nicht in Ihrem WLAN
+   eingerichtet, blinkt sie weiß und farbig (das ist ihr WLAN-Passwort, siehe
+   Teil 2), sonst funkelt sie bunt.
+3. Drücken Sie **einmal kurz** den Taster. Die LED-Lampe startet neu und
+   leuchtet nach etwa einer Sekunde im ersten Lichtmodus: **Kerzenschein**.
+
+### Lichtmodus wechseln
+
+Jeder weitere kurze Druck auf den Taster schaltet zum nächsten Lichtmodus.
+Nach dem sechsten kommt wieder der erste.
+
+| Nr. | Lichtmodus | So sieht es aus |
+|:----|:-----------|:----------------|
+| 1 | Kerzenschein | Warmweiß; jede LED flackert leicht und langsam für sich, wie viele kleine Kerzen |
+| 2 | Goldene Sterne | Gedämpftes Warmweiß; ab und zu leuchtet eine einzelne LED langsam golden oder weiß auf |
+| 3 | Bunte Lichterkette | Rot, Grün, Gold und Blau in schrägen Streifen um den Baum; die Farben werden langsam heller und dunkler |
+| 4 | Rot-Gold-Grün | Der ganze Baum wechselt sehr langsam die Farbe; der Wechsel wandert von unten nach oben |
+| 5 | Schneefall | Schwaches, kühles Weißblau; in jedem LED-Strang fällt ab und zu eine weiße Flocke von oben nach unten |
+| 6 | Kaminglut | Rot und Orange glimmen unregelmäßig, unten am hellsten |
+
+Alle Lichtmodi wechseln langsam und sanft; nichts blinkt hektisch.
+
+### Zurück zum normalen Betrieb
+
+Ziehen Sie das USB-Kabel kurz ab und stecken Sie es wieder ein. Die LED-Lampe
+merkt sich den Lichtmodus nicht: Nach dem Einstecken ist sie immer im normalen
+Betrieb, und der nächste Tastendruck beginnt wieder mit Kerzenschein.
+
+### Gut zu wissen
+
+- Solange ein Lichtmodus per Taster läuft, sind WLAN und Bluetooth der
+  LED-Lampe aus. Ihre Seite im Browser ist dann nicht erreichbar.
+- Die Lichtmodi sind dafür gemacht, dass die LEDs in senkrechten Strängen am
+  Baum hängen, abwechselnd von unten nach oben und von oben nach unten. Hängen
+  sie anders, fällt zum Beispiel der Schnee nicht nach unten.
+
+### Lichtmodi im Browser
+
+Ist die LED-Lampe in Ihrem WLAN eingerichtet (Teil 2), können Sie die
+Lichtmodi auch im Browser wählen. WLAN und Bluetooth bleiben dabei an.
+
+1. Öffnen Sie im Browser `http://<Hostname>.local`
+   (siehe „Die LED-Lampe später wiederfinden“ in Teil 2).
+2. Tippen Sie oben im Menü auf **Lichtmodus**.
+3. Tippen Sie auf einen Lichtmodus. Er erscheint sofort an der LED-Lampe.
+   **Signal** ist der normale Betrieb: Die LED-Lampe funkelt in ihren Farben.
+
+Wählt jemand neue Farben (im Browser oder per Bluetooth), wechselt die
+LED-Lampe von selbst zurück zu **Signal**. Nach dem Aus- und Einstecken ist
+ebenfalls wieder **Signal** aktiv.
+
+## Teil 2: Einrichtung im WLAN (optional)
+
+Diesen Teil brauchen Sie nur, wenn Sie die LED-Lampe mit Handy oder Laptop
+steuern möchten. Für die Lichtmodi per Taster ist er nicht nötig.
+
+### Was Sie brauchen
 
 - die LED-Lampe mit USB-Kabel und einem USB-Netzteil (z. B. ein Handy-Ladegerät)
 - ein Smartphone, Tablet oder einen Laptop mit WLAN
@@ -28,7 +95,7 @@ eingetragen haben.
 > Router bieten das an. Wenn Ihr Router zwei Netze anbietet (z. B. „MeinWLAN“
 > und „MeinWLAN-5G“), nehmen Sie das **ohne** „5G“.
 
-## Überblick
+### Überblick
 
 1. LED-Lampe einschalten: Sie öffnet ein eigenes kleines WLAN.
 2. Das Passwort dieses WLANs von der LED-Lampe ablesen: Es wird mit Farben geblinkt.
@@ -37,7 +104,7 @@ eingetragen haben.
 5. Im Browser Ihr WLAN zu Hause eintragen und einen Namen für die LED-Lampe wählen.
 6. Fertig: Die LED-Lampe verbindet sich mit Ihrem WLAN und funkelt.
 
-## Schritt 1: LED-Lampe einschalten
+### Schritt 1: LED-Lampe einschalten
 
 Stecken Sie das USB-Kabel in die LED-Lampe und in das Netzteil.
 
@@ -46,7 +113,7 @@ deshalb **ihr eigenes WLAN**, damit Sie sie einrichten können. Das erkennen
 Sie daran, dass alle LEDs **gemeinsam weiß und farbig blinken**: Die LED-Lampe zeigt
 Ihnen ihr Passwort.
 
-## Schritt 2: Das Passwort von der LED-Lampe ablesen
+### Schritt 2: Das Passwort von der LED-Lampe ablesen
 
 Das Passwort besteht aus **16 Buchstaben**, und jeder Buchstabe ist entweder
 **r**, **g** oder **b**:
@@ -86,7 +153,7 @@ Schreiben Sie das Passwort **klein** und **ohne Leerzeichen** auf.
 > Das Passwort bleibt immer gleich, auch nach dem Aus- und Einschalten. Heben
 > Sie den Zettel also gut auf.
 
-## Schritt 3: Mit dem WLAN der LED-Lampe verbinden
+### Schritt 3: Mit dem WLAN der LED-Lampe verbinden
 
 1. Öffnen Sie auf Ihrem Handy oder Laptop die **WLAN-Einstellungen**
    (dort, wo Sie sonst auch ein WLAN auswählen).
@@ -106,7 +173,7 @@ beginnt bunt zu funkeln. So wissen Sie: Die Verbindung hat geklappt.
   Daten** kurz aus. Manche Handys versuchen sonst, die Seite über das
   Mobilfunknetz zu öffnen.
 
-## Schritt 4: Anzahl der LEDs einstellen
+### Schritt 4: Anzahl der LEDs einstellen
 
 Die LED-Lampe muss wissen, wie viele LEDs sie hat. Ab Werk ist sie auf **16**
 eingestellt. Steht unter [Ihre Angaben](#ihre-angaben) eine andere Zahl, stellen
@@ -131,7 +198,7 @@ Die LED-Lampe startet neu und blinkt danach wieder ihr Passwort. Ihr Handy
 verbindet sich meist von selbst wieder mit dem WLAN der LED-Lampe; falls nicht,
 wählen Sie es wie in Schritt 3 erneut aus.
 
-## Schritt 5: Ihr WLAN zu Hause eintragen
+### Schritt 5: Ihr WLAN zu Hause eintragen
 
 1. Öffnen Sie im Browser **`http://192.168.4.1`** (wie in Schritt 4). Es
    erscheinen die WLAN-Einstellungen. (Sind Sie auf einer anderen Seite, tippen Sie oben auf
@@ -163,7 +230,7 @@ Die Seite meldet „Gespeichert. Das Gerät startet neu …“. Die LED-Lampe st
 jetzt neu. Das WLAN der LED-Lampe verschwindet dabei, und Ihr Handy wechselt von
 selbst zurück in Ihr WLAN zu Hause (oder Sie wählen es wieder aus).
 
-## Schritt 6: Geschafft?
+### Schritt 6: Geschafft?
 
 Beobachten Sie die LED-Lampe etwa 20 Sekunden lang:
 
@@ -174,7 +241,7 @@ Beobachten Sie die LED-Lampe etwa 20 Sekunden lang:
 
 Ab jetzt verbindet sich die LED-Lampe bei jedem Einschalten von selbst mit Ihrem WLAN.
 
-## Die LED-Lampe später wiederfinden
+### Die LED-Lampe später wiederfinden
 
 Wenn Handy oder Laptop im selben WLAN sind wie die LED-Lampe, öffnen Sie im Browser:
 
@@ -184,7 +251,8 @@ Setzen Sie für `<Hostname>` den Namen aus [Ihre Angaben](#ihre-angaben) ein.
 Beispiel: Hostname `wohnzimmer` → `http://wohnzimmer.local`. Haben Sie den
 Hostnamen nicht geändert, lautet die Adresse `http://led-signal-basis.local`.
 
-Dort können Sie zum Beispiel die Farben der LED-Lampe einstellen. Unter
+Dort können Sie zum Beispiel die Farben der LED-Lampe einstellen oder unter
+**Lichtmodus** einen Lichtmodus wählen (siehe Teil 1). Unter
 **Einstellungen** → **WLAN** können Sie auch den Hostnamen später noch ändern,
 unter **Einstellungen** → **LED-Strip** die Anzahl der LEDs.
 
@@ -245,6 +313,15 @@ Schritt 4 ein; ist die LED-Lampe schon im WLAN, unter
 Nichts zu tun: Findet die LED-Lampe Ihr WLAN nicht mehr, startet sie nach etwa
 2 Minuten neu und öffnet wieder ihr eigenes WLAN. Dann richten Sie sie ab
 **Schritt 2** neu ein; Schritt 4 können Sie dabei überspringen.
+
+**Der Taster reagiert nicht.**
+Drücken Sie kurz, aber deutlich. Hilft das nicht, ziehen Sie das USB-Kabel kurz
+ab und stecken es wieder ein, und versuchen Sie es noch einmal.
+
+**Die LED-Lampe leuchtet plötzlich im Lichtmodus und ihre Seite im Browser ist
+nicht erreichbar.**
+Jemand hat den Taster gedrückt; im Lichtmodus per Taster sind WLAN und
+Bluetooth aus. Ziehen Sie das USB-Kabel kurz ab und stecken Sie es wieder ein.
 
 **Gut zu wissen:** Jeder, der im selben WLAN ist, kann die Seite der LED-Lampe
 öffnen und die Einstellungen ändern. Es gibt keine Anmeldung.
