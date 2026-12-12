@@ -78,3 +78,8 @@ uint8_t led_pulse_level(uint32_t t_ms, uint32_t period_ms)
     uint32_t level = dist * 255 / half;
     return (uint8_t)(level > 255 ? 255 : level);
 }
+
+uint8_t led_level_perceived(uint8_t level)
+{
+    return (uint8_t)(((uint32_t)level * level + 127) / 255);
+}

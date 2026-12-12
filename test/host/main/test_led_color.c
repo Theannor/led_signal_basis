@@ -105,6 +105,28 @@ static void test_rainbow_ignores_empty_input(void)
     assert_color(7, 7, 7, c);
 }
 
+static void test_perceived_keeps_ends(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(0, led_level_perceived(0));
+    TEST_ASSERT_EQUAL_UINT8(255, led_level_perceived(255));
+}
+
+static void test_perceived_follows_square(void)
+{
+    // 128² / 255 = 64,25; 140² / 255 = 76,9; 16² / 255 = 1,004
+    TEST_ASSERT_EQUAL_UINT8(64, led_level_perceived(128));
+    TEST_ASSERT_EQUAL_UINT8(77, led_level_perceived(140));
+    TEST_ASSERT_EQUAL_UINT8(1, led_level_perceived(16));
+    TEST_ASSERT_EQUAL_UINT8(0, led_level_perceived(11));
+}
+
+static void test_perceived_never_decreases(void)
+{
+    for (int i = 1; i < 256; i++) {
+        TEST_ASSERT_GREATER_OR_EQUAL(led_level_perceived((uint8_t)(i - 1)), led_level_perceived((uint8_t)i));
+    }
+}
+
 // Wird von test_main.c aufgerufen
 void run_led_color_tests(void)
 {
@@ -120,4 +142,7 @@ void run_led_color_tests(void)
     RUN_TEST(test_rainbow_hue_steps_across_strip);
     RUN_TEST(test_rainbow_offset_shifts_pattern);
     RUN_TEST(test_rainbow_ignores_empty_input);
+    RUN_TEST(test_perceived_keeps_ends);
+    RUN_TEST(test_perceived_follows_square);
+    RUN_TEST(test_perceived_never_decreases);
 }

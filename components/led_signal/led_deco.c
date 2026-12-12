@@ -18,24 +18,43 @@
 #define EMBER_LOW_COLOR   ((led_color_t){.r = 255, .g = 20, .b = 0})     // dunkle Glut: Rot
 #define EMBER_HIGH_COLOR  ((led_color_t){.r = 255, .g = 90, .b = 0})     // helle Glut: Orange
 
-// Kerzenschein: Helligkeit wandert zufällig in diesem Bereich (etwa 55-100 %);
-// die Mindestdauer hält das Flackern trotz des großen Bereichs sanft
-#define CANDLE_LEVEL_MIN   140
-#define CANDLE_LEVEL_MAX   255
-#define CANDLE_DUR_MIN_MS  450
-#define CANDLE_DUR_MAX_MS  900
+// Die LEDs einer Gruppe liegen hinter demselben Lichtkanal, der ihr Licht
+// mischt. Schwankt jede LED für sich, gleicht sich das im Kanal aus; Kerze und
+// Glut schwanken deshalb vor allem je Gruppe gemeinsam, jede LED weicht nur
+// wenig davon ab. Helligkeitsverläufe laufen über die Gammakurve
+// (led_level_perceived), damit sie auch im dunklen Bereich sichtbar sind.
 
-// Goldene Sterne
-#define STAR_BASE_LEVEL    70     // Helligkeit des Grundtons
-#define STAR_WAIT_MIN_MS   4000   // Pause einer LED zwischen zwei Sternen
-#define STAR_WAIT_MAX_MS   15000
-#define STAR_FADE_MIN_MS   2000   // Auf- und Abblenden eines Sterns (je)
-#define STAR_FADE_MAX_MS   4000
+// Kerzenschein: Helligkeit der Gruppe wandert zufällig in diesem Bereich (vor
+// der Gammakurve; mit der Abweichung je LED etwa 16-100 % LED-Stufe); die
+// Mindestdauer hält das Flackern sanft
+#define CANDLE_LEVEL_MIN       120
+#define CANDLE_LEVEL_MAX       255
+#define CANDLE_DUR_MIN_MS      600
+#define CANDLE_DUR_MAX_MS      900
+#define CANDLE_LED_MIN         215    // Abweichung je LED (bis etwa -15 %)
+#define CANDLE_LED_DUR_MIN_MS  600
+#define CANDLE_LED_DUR_MAX_MS  1500
+// Einbruch wie bei Luftzug: eine Gruppe sinkt kurz auf DIP_LEVEL/255 ab
+#define CANDLE_DIP_LEVEL       100
+#define CANDLE_DIP_WAIT_MIN_MS 5000
+#define CANDLE_DIP_WAIT_MAX_MS 15000
+#define CANDLE_DIP_MIN_MS      800
+#define CANDLE_DIP_MAX_MS      1200
 
-// Bunte Lichterkette: Farbe nach Höhe + Gruppe (schräge Streifen), die vier
-// Farben atmen um eine Viertelperiode versetzt
-#define STRING_PERIOD_MS   8000
-#define STRING_LEVEL_MIN   90     // nie dunkler als 35 %
+// Goldene Sterne: wenige gleichzeitig (lange Pause), schnell aufblitzen,
+// langsam ausklingen
+#define STAR_BASE_LEVEL    40     // Helligkeit des Grundtons
+#define STAR_WAIT_MIN_MS   12000  // Pause einer LED zwischen zwei Sternen
+#define STAR_WAIT_MAX_MS   30000
+#define STAR_RISE_MS       350    // Aufblitzen
+#define STAR_FALL_MIN_MS   1500   // Ausklingen
+#define STAR_FALL_MAX_MS   3000
+
+// Bunte Lichterkette: jede Gruppe in einer Farbe; die Gruppen atmen
+// gleichmäßig versetzt, und im dunkelsten Punkt wechselt eine Gruppe zur
+// nächsten Farbe, so wandern die Farben um den Baum
+#define STRING_PERIOD_MS   5000
+#define STRING_LEVEL_MIN   20     // dunkelster Punkt, nach der Gammakurve
 
 // Rot-Gold-Grün: Dauer eines Übergangs zwischen zwei Farben; oben läuft der
 // Wechsel so viel später als unten, er steigt also langsam nach oben
@@ -49,12 +68,20 @@
 #define SNOW_PAUSE_MIN_MS  3000   // Pause bis zur nächsten Flocke derselben Gruppe
 #define SNOW_PAUSE_MAX_MS  9000
 
-// Kaminglut
-#define EMBER_LEVEL_MIN    50
-#define EMBER_LEVEL_MAX    255
-#define EMBER_DUR_MIN_MS   600
-#define EMBER_DUR_MAX_MS   2000
-#define EMBER_TOP_DIM      100    // oben so viel dunkler und röter (von 255)
+// Kaminglut: Helligkeit der Gruppe (vor der Gammakurve), Abweichung je LED
+#define EMBER_LEVEL_MIN        110
+#define EMBER_LEVEL_MAX        255
+#define EMBER_DUR_MIN_MS       600
+#define EMBER_DUR_MAX_MS       2000
+#define EMBER_LED_MIN          215
+#define EMBER_LED_DUR_MIN_MS   400
+#define EMBER_LED_DUR_MAX_MS   1200
+#define EMBER_TOP_DIM          150    // oben so viel dunkler und röter (von 255)
+// Auflodern: eine Gruppe wird kurz hell orange
+#define EMBER_FLARE_WAIT_MIN_MS 8000
+#define EMBER_FLARE_WAIT_MAX_MS 20000
+#define EMBER_FLARE_MIN_MS      1000
+#define EMBER_FLARE_MAX_MS      1600
 
 // Gruppen
 #define DEFAULT_GROUPS     4
@@ -120,7 +147,7 @@ static uint8_t wander_update(led_deco_t *d, led_deco_wander_t *w, uint32_t dt_ms
 static void star_start(led_deco_t *d, led_deco_star_t *s, uint32_t wait_min)
 {
     s->wait_ms = rand_range(d, wait_min, STAR_WAIT_MAX_MS);
-    s->fade_ms = rand_range(d, STAR_FADE_MIN_MS, STAR_FADE_MAX_MS);
+    s->fall_ms = rand_range(d, STAR_FALL_MIN_MS, STAR_FALL_MAX_MS);
     s->white = (d->rand_fn() & 1) != 0;
     s->elapsed_ms = 0;
 }
@@ -137,12 +164,54 @@ static uint8_t star_update(led_deco_t *d, led_deco_star_t *s, uint32_t dt_ms)
         s->wait_ms = 0;
     }
     s->elapsed_ms += dt_ms;
-    if (s->elapsed_ms >= 2 * s->fade_ms) {
+    if (s->elapsed_ms >= STAR_RISE_MS + s->fall_ms) {
         star_start(d, s, STAR_WAIT_MIN_MS);
         return 0;
     }
-    uint32_t dist = s->elapsed_ms <= s->fade_ms ? s->elapsed_ms : 2 * s->fade_ms - s->elapsed_ms;
-    return (uint8_t)(dist * 255 / s->fade_ms);
+    if (s->elapsed_ms < STAR_RISE_MS) {
+        // Aufblitzen linear: der erste Schritt fällt schon deutlich auf
+        return (uint8_t)(s->elapsed_ms * 255 / STAR_RISE_MS);
+    }
+    // Ausklingen über die Gammakurve: erst schnell, dann lange schwach
+    uint32_t rest = STAR_RISE_MS + s->fall_ms - s->elapsed_ms;
+    return led_level_perceived((uint8_t)(rest * 255 / s->fall_ms));
+}
+
+// Ereignis: wartet zufällig wait_min..wait_max, dauert dur_min..dur_max
+static void burst_start(led_deco_t *d, led_deco_burst_t *b, uint32_t wait_min, uint32_t wait_max,
+                        uint32_t dur_min, uint32_t dur_max)
+{
+    b->wait_ms = rand_range(d, wait_min, wait_max);
+    b->dur_ms = rand_range(d, dur_min, dur_max);
+    b->elapsed_ms = 0;
+}
+
+// Zählt weiter und liefert die Stärke des Ereignisses (Dreieck: 0 .. 255 .. 0)
+static uint8_t burst_update(led_deco_t *d, led_deco_burst_t *b, uint32_t dt_ms, uint32_t wait_min,
+                            uint32_t wait_max, uint32_t dur_min, uint32_t dur_max)
+{
+    if (b->wait_ms > 0) {
+        if (b->wait_ms > dt_ms) {
+            b->wait_ms -= dt_ms;
+            return 0;
+        }
+        dt_ms -= b->wait_ms;
+        b->wait_ms = 0;
+    }
+    b->elapsed_ms += dt_ms;
+    if (b->elapsed_ms >= b->dur_ms) {
+        burst_start(d, b, wait_min, wait_max, dur_min, dur_max);
+        return 0;
+    }
+    uint32_t half = b->dur_ms / 2;
+    uint32_t dist = b->elapsed_ms <= half ? b->elapsed_ms : b->dur_ms - b->elapsed_ms;
+    return (uint8_t)(dist * 255 / half);
+}
+
+// Produkt zweier Stufen (255 = 1)
+static uint8_t level_mul(uint8_t a, uint8_t b)
+{
+    return (uint8_t)(((uint32_t)a * b + 127) / 255);
 }
 
 // Stärke der Flocke an LED k (0 = oberste, also die letzte im Strip)
@@ -319,15 +388,30 @@ void led_deco_start(led_deco_t *d, led_deco_mode_t mode, size_t count, uint32_t 
     for (size_t i = 0; i < d->count; i++) {
         led_deco_position(d->count, i, &d->group[i], &d->height[i], &d->length[i]);
     }
+    for (size_t g = 0; g < d->groups; g++) {
+        // Erste Ereignisse der Gruppen zeitlich verteilt
+        switch (mode) {
+        case LED_DECO_CANDLE:
+            wander_start(d, &d->group_wander[g], CANDLE_LEVEL_MIN, CANDLE_LEVEL_MAX,
+                         CANDLE_DUR_MIN_MS, CANDLE_DUR_MAX_MS);
+            burst_start(d, &d->burst[g], 0, CANDLE_DIP_WAIT_MAX_MS, CANDLE_DIP_MIN_MS, CANDLE_DIP_MAX_MS);
+            break;
+        case LED_DECO_EMBER:
+            wander_start(d, &d->group_wander[g], EMBER_LEVEL_MIN, EMBER_LEVEL_MAX,
+                         EMBER_DUR_MIN_MS, EMBER_DUR_MAX_MS);
+            burst_start(d, &d->burst[g], 0, EMBER_FLARE_WAIT_MAX_MS, EMBER_FLARE_MIN_MS, EMBER_FLARE_MAX_MS);
+            break;
+        default:
+            break;
+        }
+    }
     for (size_t i = 0; i < d->count; i++) {
         switch (mode) {
         case LED_DECO_CANDLE:
-            wander_start(d, &d->wander[i], CANDLE_LEVEL_MIN, CANDLE_LEVEL_MAX,
-                         CANDLE_DUR_MIN_MS, CANDLE_DUR_MAX_MS);
+            wander_start(d, &d->wander[i], CANDLE_LED_MIN, 255, CANDLE_LED_DUR_MIN_MS, CANDLE_LED_DUR_MAX_MS);
             break;
         case LED_DECO_EMBER:
-            wander_start(d, &d->wander[i], EMBER_LEVEL_MIN, EMBER_LEVEL_MAX,
-                         EMBER_DUR_MIN_MS, EMBER_DUR_MAX_MS);
+            wander_start(d, &d->wander[i], EMBER_LED_MIN, 255, EMBER_LED_DUR_MIN_MS, EMBER_LED_DUR_MAX_MS);
             break;
         case LED_DECO_STARS:
             // Erste Sterne über die Wartezeit verteilt, nicht alle gleichzeitig
@@ -343,13 +427,25 @@ void led_deco_update(led_deco_t *d, uint32_t dt_ms, uint8_t brightness, led_colo
 {
     d->t_ms += dt_ms;
     const size_t count = d->count;
+    uint8_t group_level[LED_DECO_MAX_GROUPS] = {0};
+    uint8_t group_burst[LED_DECO_MAX_GROUPS] = {0};
 
     switch (d->mode) {
     case LED_DECO_CANDLE:
+        for (size_t g = 0; g < d->groups; g++) {
+            group_level[g] = wander_update(d, &d->group_wander[g], dt_ms, CANDLE_LEVEL_MIN,
+                                           CANDLE_LEVEL_MAX, CANDLE_DUR_MIN_MS, CANDLE_DUR_MAX_MS);
+            group_burst[g] = burst_update(d, &d->burst[g], dt_ms, CANDLE_DIP_WAIT_MIN_MS, CANDLE_DIP_WAIT_MAX_MS,
+                                          CANDLE_DIP_MIN_MS, CANDLE_DIP_MAX_MS);
+        }
         for (size_t i = 0; i < count; i++) {
-            uint8_t level = wander_update(d, &d->wander[i], dt_ms, CANDLE_LEVEL_MIN,
-                                          CANDLE_LEVEL_MAX, CANDLE_DUR_MIN_MS, CANDLE_DUR_MAX_MS);
-            out[i] = dim(CANDLE_COLOR, level, brightness);
+            size_t g = d->group[i];
+            uint8_t led = wander_update(d, &d->wander[i], dt_ms, CANDLE_LED_MIN, 255,
+                                        CANDLE_LED_DUR_MIN_MS, CANDLE_LED_DUR_MAX_MS);
+            uint8_t level = led_level_perceived(level_mul(group_level[g], led));
+            // Einbruch: bis auf CANDLE_DIP_LEVEL/255 der Helligkeit
+            uint8_t dip = (uint8_t)(255 - (255 - CANDLE_DIP_LEVEL) * group_burst[g] / 255);
+            out[i] = dim(CANDLE_COLOR, level_mul(level, dip), brightness);
         }
         break;
 
@@ -364,10 +460,12 @@ void led_deco_update(led_deco_t *d, uint32_t dt_ms, uint8_t brightness, led_colo
 
     case LED_DECO_STRING:
         for (size_t i = 0; i < count; i++) {
-            // Nachbargruppe eine Farbe weiter: schräge Streifen um den Baum
-            size_t color = ((size_t)d->height[i] + d->group[i]) % STRING_GROUPS;
-            uint32_t phase = d->t_ms + color * (STRING_PERIOD_MS / STRING_GROUPS);
-            uint8_t pulse = led_pulse_level(phase, STRING_PERIOD_MS);
+            // Gruppen gleichmäßig über die Periode versetzt; nach jeder Periode
+            // (im dunkelsten Punkt) eine Farbe weiter
+            size_t g = d->group[i];
+            uint32_t phase = d->t_ms + (uint32_t)(g * STRING_PERIOD_MS / d->groups);
+            size_t color = (g + phase / STRING_PERIOD_MS) % STRING_GROUPS;
+            uint8_t pulse = led_level_perceived(led_pulse_level(phase, STRING_PERIOD_MS));
             uint8_t level = (uint8_t)(STRING_LEVEL_MIN + (255 - STRING_LEVEL_MIN) * pulse / 255);
             out[i] = dim(STRING_COLORS[color], level, brightness);
         }
@@ -415,14 +513,23 @@ void led_deco_update(led_deco_t *d, uint32_t dt_ms, uint8_t brightness, led_colo
 
     case LED_DECO_EMBER:
     default:
+        for (size_t g = 0; g < d->groups; g++) {
+            group_level[g] = wander_update(d, &d->group_wander[g], dt_ms, EMBER_LEVEL_MIN,
+                                           EMBER_LEVEL_MAX, EMBER_DUR_MIN_MS, EMBER_DUR_MAX_MS);
+            group_burst[g] = burst_update(d, &d->burst[g], dt_ms, EMBER_FLARE_WAIT_MIN_MS,
+                                          EMBER_FLARE_WAIT_MAX_MS, EMBER_FLARE_MIN_MS, EMBER_FLARE_MAX_MS);
+        }
         for (size_t i = 0; i < count; i++) {
-            uint8_t level = wander_update(d, &d->wander[i], dt_ms, EMBER_LEVEL_MIN,
-                                          EMBER_LEVEL_MAX, EMBER_DUR_MIN_MS, EMBER_DUR_MAX_MS);
+            size_t g = d->group[i];
+            uint8_t led = wander_update(d, &d->wander[i], dt_ms, EMBER_LED_MIN, 255,
+                                        EMBER_LED_DUR_MIN_MS, EMBER_LED_DUR_MAX_MS);
+            uint8_t glow = level_mul(group_level[g], led);
+            // Auflodern hebt die Glut zum vollen Orange
+            glow = (uint8_t)(glow + (255 - glow) * group_burst[g] / 255);
             // Je heller, desto mehr Orange; nach oben dunkler und röter
-            uint8_t amount = (uint8_t)((level - EMBER_LEVEL_MIN) * 255 / (EMBER_LEVEL_MAX - EMBER_LEVEL_MIN));
             uint8_t top = (uint8_t)(255 - height_level(d, i) * EMBER_TOP_DIM / 255);
-            amount = led_color_scale((led_color_t){.r = amount}, top).r;
-            level = led_color_scale((led_color_t){.r = level}, top).r;
+            uint8_t amount = level_mul(glow, top);
+            uint8_t level = level_mul(led_level_perceived(glow), top);
             out[i] = dim(led_color_mix(EMBER_LOW_COLOR, EMBER_HIGH_COLOR, amount), level, brightness);
         }
         break;

@@ -147,15 +147,19 @@ The button is debounced in software (it must be pressed steadily for 40 ms).
 
 | # | Mode | Look |
 |---|------|------|
-| 1 | Candlelight | Warm white amber; every LED flickers slightly and slowly on its own |
-| 2 | Golden stars | Dim warm white; now and then a single LED fades up to gold or white within 2–4 s and back |
-| 3 | Colored string | Red, green, gold, blue in diagonal stripes around the tree; each color slowly "breathes" (8 s, never below 35 %) |
+| 1 | Candlelight | Warm white amber; every strand flickers on its own (each LED deviates only slightly), every 5–15 s a strand dips briefly to 40 %, like a candle in a draft |
+| 2 | Golden stars | Dim warm white; now and then a single LED flashes up to gold or white within 0.35 s and fades out in 1.5–3 s; 12–30 s pause per LED, so only a few shine at once |
+| 3 | Colored string | Every strand in one color (red, green, gold, blue); the strands "breathe" one after another (5 s, nearly dark at the low point), and at its darkest point a strand takes the next color, so the colors move around the tree |
 | 4 | Red-gold-green | The tree slowly changes color: red → gold → green → gold → red, 20 s per step; the change climbs from the bottom to the top (5 s) |
 | 5 | Snowfall | Faint cool blue-white; in every strand a white flake with a soft tail falls from top to bottom (0.4 s per LED), then a pause of 3–9 s |
-| 6 | Embers | Red and orange glowing irregularly, like a fireplace; brightest and most orange at the bottom |
+| 6 | Embers | Red and orange glowing irregularly per strand, like a fireplace; brightest and most orange at the bottom; every 8–20 s a strand flares up to bright orange for about a second |
 
 All modes use the same brightness cap (35/255) and change slowly; nothing
-blinks hard.
+blinks hard. The LEDs of one strand sit behind the same light channel, which
+mixes their light, so candlelight and embers flicker per strand rather than
+per LED; otherwise the changes would cancel out in the channel. Brightness
+curves run through a gamma curve (`led_level_perceived`, level² / 255), so
+they stay visible in the dim range the brightness cap leaves.
 
 **Strands:** the strip hangs on the tree in vertical strands that zigzag: the
 first strand runs from the bottom up, the second from the top down, the third

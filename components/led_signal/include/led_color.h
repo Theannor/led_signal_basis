@@ -37,6 +37,11 @@ void led_rainbow_fill(led_color_t *colors, size_t count, uint16_t offset, uint8_
 // halber Periode, dann wieder abnehmend. period_ms 0 ergibt immer 255.
 uint8_t led_pulse_level(uint32_t t_ms, uint32_t period_ms);
 
+// Wahrgenommene Helligkeit -> LED-Stufe (Gammakurve 2: level² / 255,
+// kaufmännisch gerundet). Das Auge sieht die Helligkeit etwa logarithmisch;
+// so wirkt ein linearer Verlauf von level auch gleichmäßig. 0 und 255 bleiben.
+uint8_t led_level_perceived(uint8_t level);
+
 #ifdef __cplusplus
 }
 #endif

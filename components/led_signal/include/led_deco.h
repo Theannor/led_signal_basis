@@ -21,12 +21,12 @@ extern "C" {
 
 // Deko-Modi in der Reihenfolge, in der der Taster sie durchschaltet
 typedef enum {
-    LED_DECO_CANDLE = 0,  // Kerzenschein: warmweiß, jede LED flackert leicht
-    LED_DECO_STARS,       // Goldene Sterne: warmweißer Grund, einzelne LEDs leuchten auf
-    LED_DECO_STRING,      // Bunte Lichterkette: Rot, Grün, Gold, Blau schräg versetzt, atmen
+    LED_DECO_CANDLE = 0,  // Kerzenschein: warmweiß, jede Gruppe flackert, ab und zu ein Einbruch
+    LED_DECO_STARS,       // Goldene Sterne: warmweißer Grund, einzelne LEDs blitzen auf
+    LED_DECO_STRING,      // Bunte Lichterkette: Rot, Grün, Gold, Blau je Gruppe, atmen und wandern
     LED_DECO_FADE,        // Rot-Gold-Grün: Farbwechsel steigt langsam von unten nach oben
     LED_DECO_SNOW,        // Schneefall: je Gruppe fällt eine weiße Flocke von oben nach unten
-    LED_DECO_EMBER,       // Kaminglut: Rot und Orange glimmen, unten heller als oben
+    LED_DECO_EMBER,       // Kaminglut: Rot und Orange glimmen je Gruppe, lodern auf, unten heller
     LED_DECO_MODE_COUNT
 } led_deco_mode_t;
 
@@ -38,7 +38,7 @@ typedef enum {
 #define LED_DECO_NAME_MAX  6
 #define LED_DECO_JSON_MAX  (sizeof("{\"mode\":\"\"}") + LED_DECO_NAME_MAX)
 
-// Langsames Wandern der Helligkeit einer LED von from nach to (Kerze, Glut)
+// Langsames Wandern einer Helligkeit von from nach to (Kerze, Glut; je Gruppe und je LED)
 typedef struct {
     uint8_t from;
     uint8_t to;
@@ -46,13 +46,21 @@ typedef struct {
     uint32_t elapsed_ms;
 } led_deco_wander_t;
 
-// Ein Stern: wartet wait_ms, blendet in fade_ms auf und in fade_ms ab
+// Ein Stern: wartet wait_ms, blitzt schnell auf und klingt in fall_ms ab
 typedef struct {
     uint32_t wait_ms;
-    uint32_t fade_ms;
+    uint32_t fall_ms;
     uint32_t elapsed_ms;
     bool white;  // weißer statt goldener Stern
 } led_deco_star_t;
+
+// Kurzes Ereignis einer Gruppe (Kerze: Einbruch, Glut: Auflodern): wartet
+// wait_ms, steigt dann in dur_ms / 2 auf und fällt in dur_ms / 2 wieder ab
+typedef struct {
+    uint32_t wait_ms;
+    uint32_t dur_ms;
+    uint32_t elapsed_ms;
+} led_deco_burst_t;
 
 // Zustand der Deko-Anzeige
 typedef struct {
@@ -66,6 +74,8 @@ typedef struct {
     uint8_t length[LED_CONFIG_COUNT_MAX];  // Anzahl LEDs der Gruppe
     led_deco_wander_t wander[LED_CONFIG_COUNT_MAX];
     led_deco_star_t star[LED_CONFIG_COUNT_MAX];
+    led_deco_wander_t group_wander[LED_DECO_MAX_GROUPS];  // Kerze, Glut: Helligkeit je Gruppe
+    led_deco_burst_t burst[LED_DECO_MAX_GROUPS];          // Kerze, Glut: Ereignis je Gruppe
     uint32_t flake_ms[LED_DECO_MAX_GROUPS];        // Schnee: Zeit seit Start der Flocke
     uint32_t flake_pause_ms[LED_DECO_MAX_GROUPS];  // Schnee: Restpause bis zur nächsten
 } led_deco_t;

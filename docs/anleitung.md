@@ -40,12 +40,12 @@ Nach dem sechsten kommt wieder der erste.
 
 | Nr. | Lichtmodus | So sieht es aus |
 |:----|:-----------|:----------------|
-| 1 | Kerzenschein | Warmweiß; jede LED flackert leicht und langsam für sich, wie viele kleine Kerzen |
-| 2 | Goldene Sterne | Gedämpftes Warmweiß; ab und zu leuchtet eine einzelne LED langsam golden oder weiß auf |
-| 3 | Bunte Lichterkette | Rot, Grün, Gold und Blau in schrägen Streifen um den Baum; die Farben werden langsam heller und dunkler |
+| 1 | Kerzenschein | Warmweiß; jeder LED-Strang flackert für sich, und ab und zu wird einer kurz dunkler, wie eine Kerze im Luftzug |
+| 2 | Goldene Sterne | Gedämpftes Warmweiß; ab und zu blitzt eine einzelne LED golden oder weiß auf und klingt langsam aus |
+| 3 | Bunte Lichterkette | Jeder LED-Strang in Rot, Grün, Gold oder Blau; die Stränge werden nacheinander heller und dunkler, und die Farben wandern um den Baum |
 | 4 | Rot-Gold-Grün | Der ganze Baum wechselt sehr langsam die Farbe; der Wechsel wandert von unten nach oben |
 | 5 | Schneefall | Schwaches, kühles Weißblau; in jedem LED-Strang fällt ab und zu eine weiße Flocke von oben nach unten |
-| 6 | Kaminglut | Rot und Orange glimmen unregelmäßig, unten am hellsten |
+| 6 | Kaminglut | Rot und Orange glimmen unregelmäßig, unten am hellsten; ab und zu lodert ein Strang auf |
 
 Alle Lichtmodi wechseln langsam und sanft; nichts blinkt hektisch.
 

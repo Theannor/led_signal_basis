@@ -371,12 +371,12 @@ static const page_text_t TEXT_DE = {
     },
     .mode_desc = {
         [LED_DECO_SIGNAL] = "Die Farben der Palette funkeln (normaler Betrieb).",
-        [LED_DECO_CANDLE] = "Warmweiß, jede LED flackert leicht.",
-        [LED_DECO_STARS] = "Einzelne LEDs leuchten golden oder weiß auf.",
-        [LED_DECO_STRING] = "Rot, Grün, Gold und Blau in schrägen Streifen, langsam atmend.",
+        [LED_DECO_CANDLE] = "Warmweiß, jeder Strang flackert wie eine Kerze im Luftzug.",
+        [LED_DECO_STARS] = "Einzelne LEDs blitzen golden oder weiß auf und klingen aus.",
+        [LED_DECO_STRING] = "Jeder Strang in Rot, Grün, Gold oder Blau, atmend; die Farben wandern um den Baum.",
         [LED_DECO_FADE] = "Langsamer Farbwechsel, der von unten nach oben steigt.",
         [LED_DECO_SNOW] = "In jedem Strang fällt eine weiße Flocke nach unten.",
-        [LED_DECO_EMBER] = "Rot und Orange glimmen, unten am hellsten.",
+        [LED_DECO_EMBER] = "Rot und Orange glimmen und lodern auf, unten am hellsten.",
     },
     .js_mode_failed = "Umschalten fehlgeschlagen.",
 };
@@ -440,12 +440,12 @@ static const page_text_t TEXT_EN = {
     },
     .mode_desc = {
         [LED_DECO_SIGNAL] = "The palette colors twinkle (normal operation).",
-        [LED_DECO_CANDLE] = "Warm white, every LED flickers slightly.",
-        [LED_DECO_STARS] = "Single LEDs light up in gold or white.",
-        [LED_DECO_STRING] = "Red, green, gold and blue in diagonal stripes, slowly breathing.",
+        [LED_DECO_CANDLE] = "Warm white, every strand flickers like a candle in a draft.",
+        [LED_DECO_STARS] = "Single LEDs flash up in gold or white and fade out.",
+        [LED_DECO_STRING] = "Every strand in red, green, gold or blue, breathing; the colors move around the tree.",
         [LED_DECO_FADE] = "Slow color change that climbs from the bottom to the top.",
         [LED_DECO_SNOW] = "In every strand a white flake falls down.",
-        [LED_DECO_EMBER] = "Red and orange glowing, brightest at the bottom.",
+        [LED_DECO_EMBER] = "Red and orange glowing and flaring up, brightest at the bottom.",
     },
     .js_mode_failed = "Switching failed.",
 };

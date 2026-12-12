@@ -38,12 +38,12 @@ the first one comes again.
 
 | No. | Light mode | What it looks like |
 |:----|:-----------|:-------------------|
-| 1 | Candlelight | Warm white; every LED flickers slightly and slowly on its own, like many small candles |
-| 2 | Golden stars | Soft warm white; now and then a single LED slowly lights up in gold or white |
-| 3 | Colored string | Red, green, gold and blue in diagonal stripes around the tree; the colors slowly get brighter and dimmer |
+| 1 | Candlelight | Warm white; every LED strand flickers on its own, and now and then one dips briefly, like a candle in a draft |
+| 2 | Golden stars | Soft warm white; now and then a single LED flashes up in gold or white and slowly fades out |
+| 3 | Colored string | Every LED strand in red, green, gold or blue; the strands get brighter and dimmer one after another, and the colors move around the tree |
 | 4 | Red-gold-green | The whole tree changes color very slowly; the change moves from the bottom to the top |
 | 5 | Snowfall | Faint, cool blue-white; in every LED strand a white flake falls from top to bottom now and then |
-| 6 | Embers | Red and orange glowing irregularly, brightest at the bottom |
+| 6 | Embers | Red and orange glowing irregularly, brightest at the bottom; now and then a strand flares up |
 
 All light modes change slowly and gently; nothing blinks hectically.
 
