@@ -359,7 +359,8 @@ static const page_text_t TEXT_DE = {
     .js_save_failed = "Speichern fehlgeschlagen.",
     .modes = "Lichtmodus",
     .modes_intro = "Wählt, was die Lampe zeigt. Ein Klick wirkt sofort.",
-    .modes_hint = "Eine neue Farbpalette (Webseite, Bluetooth oder ESP-NOW) schaltet zurück auf Signal. "
+    .modes_hint = "Der Lichtmodus lässt sich auch per Bluetooth setzen; ESP-NOW-Empfänger übernehmen ihn. "
+                  "Eine neue Farbpalette (Webseite, Bluetooth oder ESP-NOW) schaltet zurück auf Signal. "
                   "Nach einem Neustart ist immer Signal aktiv.",
     .mode_name = {
         [LED_DECO_SIGNAL] = "Signal",
@@ -428,7 +429,8 @@ static const page_text_t TEXT_EN = {
     .js_save_failed = "Saving failed.",
     .modes = "Light mode",
     .modes_intro = "Chooses what the lamp shows. A click takes effect at once.",
-    .modes_hint = "A new color palette (web site, Bluetooth or ESP-NOW) switches back to Signal. "
+    .modes_hint = "The light mode can also be set over Bluetooth; ESP-NOW receivers follow it. "
+                  "A new color palette (web site, Bluetooth or ESP-NOW) switches back to Signal. "
                   "After a restart Signal is always active.",
     .mode_name = {
         [LED_DECO_SIGNAL] = "Signal",

@@ -105,6 +105,83 @@ static void test_write_reports_nvs_error(void)
     TEST_ASSERT_EQUAL_INT(0, s_changed_calls);
 }
 
+// Lichtmodus der "Anwendung" und Zähler für set_mode
+static led_deco_mode_t s_app_mode;
+static int s_mode_calls;
+
+static led_deco_mode_t fake_get_mode(void)
+{
+    return s_app_mode;
+}
+
+static void fake_set_mode(led_deco_mode_t mode)
+{
+    s_app_mode = mode;
+    s_mode_calls++;
+}
+
+static void init_api_with_mode(void)
+{
+    ble_api_ctx_t ctx = {.get_palette = fake_get_palette, .on_palette_changed = fake_changed,
+                         .get_mode = fake_get_mode, .set_mode = fake_set_mode};
+    s_app_mode = LED_DECO_SIGNAL;
+    s_mode_calls = 0;
+    TEST_ASSERT_EQUAL(ESP_OK, ble_api_init(&ctx));
+}
+
+static void test_mode_read_returns_name(void)
+{
+    init_api_with_mode();
+    uint8_t buf[BLE_API_MODE_MAX_LEN];
+    TEST_ASSERT_EQUAL_INT(6, ble_api_mode_read(buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_MEMORY("signal", buf, 6);
+    s_app_mode = LED_DECO_SNOW;
+    TEST_ASSERT_EQUAL_INT(4, ble_api_mode_read(buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_MEMORY("snow", buf, 4);
+    // Zu kleiner Puffer, ungültiger Modus
+    TEST_ASSERT_EQUAL_INT(-1, ble_api_mode_read(buf, 3));
+    TEST_ASSERT_EQUAL_INT(-1, ble_api_mode_read(NULL, sizeof(buf)));
+    s_app_mode = (led_deco_mode_t)99;
+    TEST_ASSERT_EQUAL_INT(-1, ble_api_mode_read(buf, sizeof(buf)));
+}
+
+static void test_mode_read_without_getter_is_signal(void)
+{
+    init_api();
+    uint8_t buf[BLE_API_MODE_MAX_LEN];
+    TEST_ASSERT_EQUAL_INT(6, ble_api_mode_read(buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_MEMORY("signal", buf, 6);
+}
+
+static void test_mode_write_sets_mode(void)
+{
+    init_api_with_mode();
+    TEST_ASSERT_EQUAL(ESP_OK, ble_api_mode_write((const uint8_t *)"ember", 5));
+    TEST_ASSERT_EQUAL_INT(1, s_mode_calls);
+    TEST_ASSERT_EQUAL(LED_DECO_EMBER, s_app_mode);
+    TEST_ASSERT_EQUAL(ESP_OK, ble_api_mode_write((const uint8_t *)"signal", 6));
+    TEST_ASSERT_EQUAL(LED_DECO_SIGNAL, s_app_mode);
+    TEST_ASSERT_EQUAL_INT(2, s_mode_calls);
+}
+
+static void test_mode_write_rejects_bad_values(void)
+{
+    init_api_with_mode();
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_SIZE, ble_api_mode_write(NULL, 0));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_SIZE, ble_api_mode_write((const uint8_t *)"candles", 7));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_SIZE, ble_api_mode_write((const uint8_t *)"snow\0x", 6));
+    TEST_ASSERT_EQUAL(ESP_ERR_NOT_FOUND, ble_api_mode_write((const uint8_t *)"Snow", 4));
+    TEST_ASSERT_EQUAL(ESP_ERR_NOT_FOUND, ble_api_mode_write((const uint8_t *)"sno", 3));
+    TEST_ASSERT_EQUAL_INT(0, s_mode_calls);
+    TEST_ASSERT_EQUAL(LED_DECO_SIGNAL, s_app_mode);
+}
+
+static void test_mode_write_without_setter(void)
+{
+    init_api();
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_STATE, ble_api_mode_write((const uint8_t *)"snow", 4));
+}
+
 // Wird von test_main.c aufgerufen
 void run_ble_api_tests(void)
 {
@@ -114,4 +191,9 @@ void run_ble_api_tests(void)
     RUN_TEST(test_write_empty_palette);
     RUN_TEST(test_write_rejects_bad_length);
     RUN_TEST(test_write_reports_nvs_error);
+    RUN_TEST(test_mode_read_returns_name);
+    RUN_TEST(test_mode_read_without_getter_is_signal);
+    RUN_TEST(test_mode_write_sets_mode);
+    RUN_TEST(test_mode_write_rejects_bad_values);
+    RUN_TEST(test_mode_write_without_setter);
 }

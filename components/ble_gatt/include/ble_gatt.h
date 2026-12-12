@@ -10,7 +10,8 @@ extern "C" {
 
 // Startet den Bluetooth-LE-Stack (NimBLE) als Peripheral mit dem Dienst
 // "LED Signal Palette" und wirbt unter device_name. Lese- und Schreibzugriffe
-// auf die Paletten-Characteristic gehen an ble_api (vorher ble_api_init aufrufen).
+// auf die Characteristics Palette und Lichtmodus gehen an ble_api (vorher
+// ble_api_init aufrufen).
 esp_err_t ble_gatt_start(const char *device_name);
 
 #ifdef __cplusplus

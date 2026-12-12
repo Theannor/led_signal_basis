@@ -168,20 +168,24 @@ the count is divisible by 3 only (not by 4 or 5), 5 if divisible by 5 only,
 otherwise 4 (e.g. 16, 12, 15, 20, 24, or a count divisible by none of them).
 If the LEDs do not divide evenly, the first strands get one LED more.
 
-## Light modes on the web site
+## Light modes over Wi-Fi, Bluetooth and ESP-NOW
 
-The **Lichtmodus** page (`/modes`) shows the same six decoration modes as the
-push button, but with Wi-Fi, Bluetooth and ESP-NOW still running:
+The same six decoration modes as with the push button can be chosen while
+Wi-Fi, Bluetooth and ESP-NOW keep running: on the **Lichtmodus** page
+(`/modes`), through the [REST API](#rest-api-light-mode) or over
+[Bluetooth](#bluetooth) (characteristic "Light mode").
 
 - **Signal** (default) is the normal twinkling with the color palette; it is
   not changed in any way.
-- A click on one of the six modes switches at once, without saving or restart.
-- **Signal wins:** a new color palette (web site, REST API, Bluetooth or
-  ESP-NOW) switches back to Signal right away.
+- A new mode applies at once, without saving or restart.
+- **Signal wins:** every new color palette (web site, REST API, Bluetooth or
+  ESP-NOW) switches back to Signal right away, on the gateway and on its
+  receivers.
 - Nothing is saved: after every restart Signal is active.
 - Status signals (AP password, green flash, blue search pulse) still come first.
-- The mode only applies to this lamp; ESP-NOW receivers keep twinkling with
-  the forwarded palette. On a receiver the page and the API answer 403.
+- A gateway forwards the mode to its ESP-NOW receivers at once; a receiver
+  that missed it catches up with its next hello (see [ESP-NOW](#esp-now)).
+  On a receiver itself the page and the API answer 403.
 
 ## Web site
 
@@ -204,7 +208,7 @@ A menu at the top switches between four pages:
   swatch to pick its color, "×" removes it, the dashed "+" adds a random
   color, then "Speichern". The page itself uses the REST API below.
 - **Lichtmodus** (`/modes`): one button per light mode, see
-  [Light modes on the web site](#light-modes-on-the-web-site).
+  [Light modes over Wi-Fi, Bluetooth and ESP-NOW](#light-modes-over-wi-fi-bluetooth-and-esp-now).
 - **Status** (`/status`): mode, IP address, hostname, ESP-NOW MAC address and
   firmware version.
 - **Einstellungen**: the settings, split into subpages, see below.
@@ -301,8 +305,8 @@ unknown name or wrong JSON gives `400` with an `error` text.
 The ESP advertises as a Bluetooth LE device (default name `LED Signal`, change
 it on the Einstellungen → Bluetooth page). Bluetooth runs alongside Wi-Fi in both modes.
 
-In **access point mode** (no client Wi-Fi), the first palette written over
-Bluetooth shows on the strip right away (instead of the password) and switches
+In **access point mode** (no client Wi-Fi), the first palette or light mode
+written over Bluetooth shows on the strip right away (instead of the password) and switches
 the access point, web site and mDNS off as soon as no device is connected to the
 access point any more. Forwarding to ESP-NOW receivers keeps working. To reach
 the access point again, switch the board off and on. In client Wi-Fi mode,
@@ -314,6 +318,7 @@ There is no pairing: like the web site, anyone in range can change the colors.
 |---|---|
 | Service "LED Signal Palette" | `a4ace06f-4b89-4738-86cf-f71f6f6d39e7` |
 | Characteristic "Palette" (read, write with response) | `e5e16445-2813-4387-904d-6624f8aa0f03` |
+| Characteristic "Light mode" (read, write with response) | `6504e676-fbfc-4052-9840-e1af0f75dc9e` |
 
 The value of the characteristic is the palette in **binary**: 3 bytes per color
 (red, green, blue), at most 16 colors = 48 bytes. 0 bytes means random hues.
@@ -328,6 +333,17 @@ Example: red and green = `FF 00 00 00 FF 00` (6 bytes).
 - **Read**: returns the current palette in the same format, including changes
   made on the web site.
 
+The value of the **"Light mode"** characteristic is the mode name as ASCII
+text without a terminating zero, the same names as in the
+[REST API](#rest-api-light-mode): `signal`, `candle`, `stars`, `string`,
+`fade`, `snow`, `ember` (e.g. `snow` = `73 6E 6F 77`).
+
+- **Write**: switches at once, nothing is saved (same as `PUT /api/mode`; it
+  is forwarded to ESP-NOW receivers). An empty value or one longer than 6 bytes
+  is rejected with "Invalid Attribute Value Length", an unknown name with
+  "Value Not Allowed" (ATT error 0x13); nothing changes.
+- **Read**: returns the current mode, including changes from the web site.
+
 Example script with Python and [bleak](https://github.com/hbldh/bleak)
 (`pip install bleak`):
 
@@ -335,7 +351,12 @@ Example script with Python and [bleak](https://github.com/hbldh/bleak)
 python tools/ble_set_colors.py "LED Signal" ff0000 00ff00   # set red and green
 python tools/ble_set_colors.py "LED Signal"                 # read
 python tools/ble_set_colors.py "LED Signal" --clear         # random hues
+python tools/ble_set_colors.py "LED Signal" --mode snow     # light mode
 ```
+
+Reading prints the palette and, on firmware that has it, the light mode. With
+colors and `--mode` together, the palette is written first (it switches back
+to Signal), then the mode.
 
 ## ESP-NOW
 
@@ -346,10 +367,11 @@ saved in flash, applied after the restart):
 - **Gateway** (default): works as described above (Wi-Fi, web site, Bluetooth).
   Enter the **receivers** as a comma-separated list of MAC addresses
   (`aa:bb:cc:dd:ee:ff, 11:22:33:44:55:66`, `-` also works, at most 10).
-  Every new palette (web site, REST API or Bluetooth) is sent to all of them.
+  Every new palette and every light mode (web site, REST API or Bluetooth) is
+  sent to all of them.
   An empty list means no forwarding.
-- **Receiver**: takes colors **only** over ESP-NOW from the one **gateway** MAC
-  entered. No Wi-Fi client, no Bluetooth, no "Farben" page (it and
+- **Receiver**: takes colors and the light mode **only** over ESP-NOW from
+  the one **gateway** MAC entered. No Wi-Fi client, no Bluetooth, no "Farben" page (it and
   `PUT /api/colors` answer with 403).
 
 Use the MAC shown as "ESP-NOW-MAC" on the other device's page (it is also in the
@@ -371,10 +393,17 @@ acknowledgement tells it the right channel. While searching, the strip
 **pulses blue**. Once found, it sends a hello every 30 s; if 3 in a row are not
 acknowledged (router changed channel, gateway off) it searches again.
 
-**Keeping in sync:** each hello carries a checksum of the receiver's palette.
-If it differs from the gateway's, the gateway answers with its palette, so a
-receiver that was off or missed a message catches up within 30 s. Received
-palettes are saved in flash on the receiver, too.
+**Keeping in sync:** each hello carries a checksum of the receiver's palette
+and light mode. If it differs from the gateway's, the gateway answers with its
+palette and, unless it is Signal, its light mode, so a receiver that was off
+or missed a message catches up within 30 s. Every palette from the gateway
+switches a receiver to Signal first. Received palettes are saved in flash on
+the receiver, too; the light mode is not (after a restart the receiver gets it
+again with its first hello).
+
+**Mixed firmware versions:** with Signal the checksum is the same as in older
+versions. Older receivers ignore the light mode and keep twinkling; newer
+receivers with an older gateway get palettes as before.
 
 Notes:
 

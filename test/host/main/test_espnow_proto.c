@@ -108,6 +108,66 @@ static void test_decode_rejects_bad_packets(void)
     TEST_ASSERT_EQUAL_HEX32(42, msg.hash);
 }
 
+static void test_mode_roundtrip(void)
+{
+    uint8_t buf[ESPNOW_PROTO_MAX_LEN];
+    TEST_ASSERT_EQUAL_INT(ESPNOW_PROTO_MODE_LEN, espnow_proto_encode_mode(LED_DECO_SNOW, buf, sizeof(buf)));
+    // Signal = 0, Deko-Modi ab 1 in der Reihenfolge von led_deco_mode_t
+    const uint8_t expected[] = {'L', 'S', 1, ESPNOW_MSG_MODE, 0, 0, 0, 0, LED_DECO_SNOW + 1};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, buf, sizeof(expected));
+    espnow_msg_t msg;
+    TEST_ASSERT_TRUE(espnow_proto_decode(buf, ESPNOW_PROTO_MODE_LEN, &msg));
+    TEST_ASSERT_EQUAL(ESPNOW_MSG_MODE, msg.type);
+    TEST_ASSERT_EQUAL(LED_DECO_SNOW, msg.mode);
+
+    for (unsigned m = 0; m <= LED_DECO_SIGNAL; m++) {
+        TEST_ASSERT_EQUAL_INT(ESPNOW_PROTO_MODE_LEN,
+                              espnow_proto_encode_mode((led_deco_mode_t)m, buf, sizeof(buf)));
+        TEST_ASSERT_TRUE(espnow_proto_decode(buf, ESPNOW_PROTO_MODE_LEN, &msg));
+        TEST_ASSERT_EQUAL((led_deco_mode_t)m, msg.mode);
+    }
+    espnow_proto_encode_mode(LED_DECO_SIGNAL, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_UINT8(0, buf[ESPNOW_PROTO_HEADER_LEN]);
+
+    // Ungültiger Modus, zu kleiner Puffer
+    TEST_ASSERT_EQUAL_INT(-1, espnow_proto_encode_mode((led_deco_mode_t)(LED_DECO_SIGNAL + 1), buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(-1, espnow_proto_encode_mode(LED_DECO_SNOW, buf, ESPNOW_PROTO_MODE_LEN - 1));
+    TEST_ASSERT_EQUAL_INT(-1, espnow_proto_encode_mode(LED_DECO_SNOW, NULL, sizeof(buf)));
+}
+
+static void test_decode_rejects_bad_mode(void)
+{
+    uint8_t buf[ESPNOW_PROTO_MAX_LEN];
+    espnow_proto_encode_mode(LED_DECO_CANDLE, buf, sizeof(buf));
+    espnow_msg_t msg = {.hash = 42};
+    // Ohne Modus-Byte, mit Anhang, unbekannter Modus
+    TEST_ASSERT_FALSE(espnow_proto_decode(buf, ESPNOW_PROTO_HEADER_LEN, &msg));
+    TEST_ASSERT_FALSE(espnow_proto_decode(buf, ESPNOW_PROTO_MODE_LEN + 1, &msg));
+    buf[ESPNOW_PROTO_HEADER_LEN] = LED_DECO_MODE_COUNT + 1;
+    TEST_ASSERT_FALSE(espnow_proto_decode(buf, ESPNOW_PROTO_MODE_LEN, &msg));
+    TEST_ASSERT_EQUAL_HEX32(42, msg.hash);
+}
+
+static void test_state_hash_depends_on_mode(void)
+{
+    led_palette_t p = two_colors();
+    // Signal: wie bisher die Prüfsumme der Palette (ältere Gateways verstehen das)
+    TEST_ASSERT_EQUAL_HEX32(led_palette_hash(&p), espnow_proto_state_hash(&p, LED_DECO_SIGNAL));
+    TEST_ASSERT_EQUAL_HEX32(led_palette_hash(&p), espnow_proto_state_hash(&p, (led_deco_mode_t)99));
+    // Jeder Deko-Modus ergibt einen eigenen Wert
+    for (unsigned a = 0; a < LED_DECO_MODE_COUNT; a++) {
+        uint32_t ha = espnow_proto_state_hash(&p, (led_deco_mode_t)a);
+        TEST_ASSERT_NOT_EQUAL(led_palette_hash(&p), ha);
+        for (unsigned b = a + 1; b < LED_DECO_MODE_COUNT; b++) {
+            TEST_ASSERT_NOT_EQUAL(ha, espnow_proto_state_hash(&p, (led_deco_mode_t)b));
+        }
+    }
+    // Andere Palette, gleicher Modus: anderer Wert
+    led_palette_t q = p;
+    q.colors[0].r = 254;
+    TEST_ASSERT_NOT_EQUAL(espnow_proto_state_hash(&p, LED_DECO_SNOW), espnow_proto_state_hash(&q, LED_DECO_SNOW));
+}
+
 // Wird von test_main.c aufgerufen
 void run_espnow_proto_tests(void)
 {
@@ -116,4 +176,7 @@ void run_espnow_proto_tests(void)
     RUN_TEST(test_hello_roundtrip);
     RUN_TEST(test_palette_roundtrip);
     RUN_TEST(test_decode_rejects_bad_packets);
+    RUN_TEST(test_mode_roundtrip);
+    RUN_TEST(test_decode_rejects_bad_mode);
+    RUN_TEST(test_state_hash_depends_on_mode);
 }

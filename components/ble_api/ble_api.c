@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Theannor
+#include <string.h>
 #include "ble_api.h"
 #include "esp_log.h"
 #include "palette_store.h"
@@ -45,5 +46,45 @@ esp_err_t ble_api_palette_write(const uint8_t *data, size_t len)
     if (s_ctx.on_palette_changed != NULL) {
         s_ctx.on_palette_changed(&palette);
     }
+    return ESP_OK;
+}
+
+int ble_api_mode_read(uint8_t *buf, size_t len)
+{
+    if (s_ctx.get_palette == NULL || buf == NULL) {
+        return -1;
+    }
+    led_deco_mode_t mode = s_ctx.get_mode != NULL ? s_ctx.get_mode() : LED_DECO_SIGNAL;
+    const char *name = led_deco_mode_name(mode);
+    if (name == NULL) {
+        return -1;
+    }
+    size_t n = strlen(name);
+    if (n > len) {
+        return -1;
+    }
+    memcpy(buf, name, n);
+    return (int)n;
+}
+
+esp_err_t ble_api_mode_write(const uint8_t *data, size_t len)
+{
+    if (s_ctx.get_palette == NULL || s_ctx.set_mode == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (data == NULL || len == 0 || len > BLE_API_MODE_MAX_LEN || memchr(data, '\0', len) != NULL) {
+        ESP_LOGW(TAG, "Lichtmodus mit ungültiger Länge %u empfangen", (unsigned)len);
+        return ESP_ERR_INVALID_SIZE;
+    }
+    char name[BLE_API_MODE_MAX_LEN + 1];
+    memcpy(name, data, len);
+    name[len] = '\0';
+    led_deco_mode_t mode;
+    if (!led_deco_mode_from_name(name, &mode)) {
+        ESP_LOGW(TAG, "Unbekannter Lichtmodus per Bluetooth");
+        return ESP_ERR_NOT_FOUND;
+    }
+    ESP_LOGI(TAG, "Lichtmodus %s per Bluetooth gesetzt", name);
+    s_ctx.set_mode(mode);
     return ESP_OK;
 }

@@ -325,6 +325,127 @@ static void test_receiver_start_errors(void)
     TEST_ASSERT_FALSE(espnow_link_receiver_connected());
 }
 
+// Lichtmodus des Geräts und Aufrufe von on_mode
+static volatile led_deco_mode_t s_app_mode;
+static volatile int s_mode_calls;
+
+static led_deco_mode_t get_mode(void)
+{
+    return s_app_mode;
+}
+
+static void on_mode(led_deco_mode_t mode)
+{
+    s_app_mode = mode;
+    s_mode_calls++;
+}
+
+static void set_mode_handlers(led_deco_mode_t mode, bool with_on_mode)
+{
+    s_app_mode = mode;
+    s_mode_calls = 0;
+    espnow_link_set_mode_handlers(get_mode, with_on_mode ? on_mode : NULL);
+}
+
+static void test_gateway_sends_mode_to_all_peers(void)
+{
+    start_gateway();
+    TEST_ASSERT_EQUAL(ESP_OK, espnow_link_gateway_send_mode(LED_DECO_STARS));
+    TEST_ASSERT_EQUAL_INT(2, s_sends);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(PEER_B, s_last_dest, 6);
+    espnow_msg_t msg;
+    TEST_ASSERT_TRUE(espnow_proto_decode(s_last_data, s_last_len, &msg));
+    TEST_ASSERT_EQUAL(ESPNOW_MSG_MODE, msg.type);
+    TEST_ASSERT_EQUAL(LED_DECO_STARS, msg.mode);
+    TEST_ASSERT_EQUAL(ESP_OK, espnow_link_gateway_send_mode(LED_DECO_SIGNAL));
+    TEST_ASSERT_EQUAL_INT(4, s_sends);
+    // Ungültiger Modus: nichts senden
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG,
+                      espnow_link_gateway_send_mode((led_deco_mode_t)(LED_DECO_SIGNAL + 1)));
+    TEST_ASSERT_EQUAL_INT(4, s_sends);
+    stop();
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_STATE, espnow_link_gateway_send_mode(LED_DECO_STARS));
+}
+
+static void test_gateway_answers_hello_with_mode(void)
+{
+    set_mode_handlers(LED_DECO_EMBER, false);
+    start_gateway();
+    s_palette = (led_palette_t){.count = 1, .colors = {{.g = 7}}};
+    uint8_t hello[ESPNOW_PROTO_HEADER_LEN];
+    espnow_msg_t msg;
+
+    // Empfänger mit gleicher Palette, aber Signal: Palette und danach Lichtmodus
+    espnow_proto_encode_hello(led_palette_hash(&s_palette), hello, sizeof(hello));
+    deliver(PEER_A, hello, sizeof(hello));
+    vTaskDelay(pdMS_TO_TICKS(20));
+    TEST_ASSERT_EQUAL_INT(2, s_sends);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(PEER_A, s_last_dest, 6);
+    TEST_ASSERT_TRUE(espnow_proto_decode(s_last_data, s_last_len, &msg));
+    TEST_ASSERT_EQUAL(ESPNOW_MSG_MODE, msg.type);
+    TEST_ASSERT_EQUAL(LED_DECO_EMBER, msg.mode);
+
+    // Gleicher Stand samt Lichtmodus: keine Antwort
+    espnow_proto_encode_hello(espnow_proto_state_hash(&s_palette, LED_DECO_EMBER), hello, sizeof(hello));
+    deliver(PEER_B, hello, sizeof(hello));
+    vTaskDelay(pdMS_TO_TICKS(20));
+    TEST_ASSERT_EQUAL_INT(2, s_sends);
+
+    // Gateway wieder bei Signal: Empfänger im Deko-Modus bekommt nur die Palette
+    s_app_mode = LED_DECO_SIGNAL;
+    deliver(PEER_B, hello, sizeof(hello));
+    vTaskDelay(pdMS_TO_TICKS(20));
+    TEST_ASSERT_EQUAL_INT(3, s_sends);
+    TEST_ASSERT_TRUE(espnow_proto_decode(s_last_data, s_last_len, &msg));
+    TEST_ASSERT_EQUAL(ESPNOW_MSG_PALETTE, msg.type);
+    stop();
+}
+
+static void test_receiver_hello_carries_mode(void)
+{
+    set_mode_handlers(LED_DECO_STARS, true);
+    start_receiver(4);
+    TEST_ASSERT_TRUE(wait_connected(true));
+    espnow_msg_t msg;
+    TEST_ASSERT_TRUE(espnow_proto_decode(s_last_data, s_last_len, &msg));
+    TEST_ASSERT_EQUAL(ESPNOW_MSG_HELLO, msg.type);
+    TEST_ASSERT_EQUAL_HEX32(espnow_proto_state_hash(&s_palette, LED_DECO_STARS), msg.hash);
+    stop();
+}
+
+static void test_receiver_follows_gateway_mode(void)
+{
+    set_mode_handlers(LED_DECO_SIGNAL, true);
+    start_receiver(1);
+    TEST_ASSERT_TRUE(wait_connected(true));
+    uint8_t buf[ESPNOW_PROTO_MAX_LEN];
+    int len = espnow_proto_encode_mode(LED_DECO_SNOW, buf, sizeof(buf));
+
+    // Nur vom Gateway
+    deliver(STRANGER, buf, (size_t)len);
+    vTaskDelay(pdMS_TO_TICKS(50));
+    TEST_ASSERT_EQUAL_INT(0, s_mode_calls);
+
+    deliver(GATEWAY, buf, (size_t)len);
+    vTaskDelay(pdMS_TO_TICKS(50));
+    TEST_ASSERT_EQUAL_INT(1, s_mode_calls);
+    TEST_ASSERT_EQUAL(LED_DECO_SNOW, s_app_mode);
+
+    // Derselbe Modus nochmal: nichts zu tun
+    deliver(GATEWAY, buf, (size_t)len);
+    vTaskDelay(pdMS_TO_TICKS(50));
+    TEST_ASSERT_EQUAL_INT(1, s_mode_calls);
+
+    // Palette vom Gateway (auch die schon bekannte) schaltet zurück auf Signal
+    len = espnow_proto_encode_palette(&s_palette, buf, sizeof(buf));
+    deliver(GATEWAY, buf, (size_t)len);
+    vTaskDelay(pdMS_TO_TICKS(50));
+    TEST_ASSERT_EQUAL_INT(0, s_received_count);
+    TEST_ASSERT_EQUAL_INT(2, s_mode_calls);
+    TEST_ASSERT_EQUAL(LED_DECO_SIGNAL, s_app_mode);
+    stop();
+}
+
 // Wird von test_main.c aufgerufen
 void run_espnow_link_tests(void)
 {
@@ -336,4 +457,8 @@ void run_espnow_link_tests(void)
     RUN_TEST(test_receiver_searches_again_when_gateway_moves);
     RUN_TEST(test_receiver_takes_palette_only_from_gateway);
     RUN_TEST(test_receiver_start_errors);
+    RUN_TEST(test_gateway_sends_mode_to_all_peers);
+    RUN_TEST(test_gateway_answers_hello_with_mode);
+    RUN_TEST(test_receiver_hello_carries_mode);
+    RUN_TEST(test_receiver_follows_gateway_mode);
 }

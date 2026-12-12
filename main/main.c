@@ -150,9 +150,10 @@ static led_palette_t s_palette;
 static uint32_t s_palette_version;  // wird bei jeder Änderung erhöht
 static TaskHandle_t s_display_task;  // wird bei neuer Palette geweckt
 
-// Lichtmodus per Webseite: Signal (Funkeln) oder ein Deko-Modus bei laufendem
-// Funk. Nicht gespeichert, nach jedem Start Signal; eine neue Palette schaltet zurück.
-static volatile led_deco_mode_t s_web_mode = LED_DECO_SIGNAL;
+// Lichtmodus: Signal (Funkeln) oder ein Deko-Modus bei laufendem Funk; per
+// Webseite, REST-API, Bluetooth oder (Empfänger) ESP-NOW gesetzt. Nicht
+// gespeichert, nach jedem Start Signal; jede neue Palette schaltet zurück.
+static volatile led_deco_mode_t s_mode = LED_DECO_SIGNAL;
 
 static uint32_t now_ms(void)
 {
@@ -167,28 +168,49 @@ static void fill(led_color_t *colors, size_t count, led_color_t color)
     }
 }
 
-// Lichtmodus für die Webseite
-static led_deco_mode_t get_web_mode(void)
+// Aktueller Lichtmodus für Webseite, Bluetooth und ESP-NOW
+static led_deco_mode_t get_mode(void)
 {
-    return s_web_mode;
+    return s_mode;
 }
 
-// Von der Webseite gesetzter Lichtmodus; die Anzeige übernimmt ihn sofort
-static void set_web_mode(led_deco_mode_t mode)
+// Lichtmodus übernehmen: die Anzeige wechselt sofort, ein Gateway leitet ihn
+// an die ESP-NOW-Empfänger weiter
+static void apply_mode(led_deco_mode_t mode, const char *source)
 {
-    s_web_mode = mode;
-    ESP_LOGI(TAG, "Lichtmodus per Webseite: %s", led_deco_mode_name(mode));
+    s_mode = mode;
+    ESP_LOGI(TAG, "Lichtmodus per %s: %s", source, led_deco_mode_name(mode));
     if (s_display_task != NULL) {
         xTaskNotifyGive(s_display_task);
     }
+    if (s_gateway_active) {
+        esp_err_t err = espnow_link_gateway_send_mode(mode);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Lichtmodus per ESP-NOW unvollständig weitergeleitet: %s",
+                     esp_err_to_name(err));
+        }
+    }
+}
+
+// Von der Webseite bzw. REST-API gesetzter Lichtmodus
+static void on_web_mode(led_deco_mode_t mode)
+{
+    apply_mode(mode, "Webseite");
+}
+
+// Empfänger: vom Gateway per ESP-NOW gesetzter Lichtmodus
+static void on_espnow_mode(led_deco_mode_t mode)
+{
+    apply_mode(mode, "ESP-NOW");
 }
 
 // Vom Webserver oder per Bluetooth nach dem Speichern einer neuen Palette aufgerufen
 static void on_palette_changed(const led_palette_t *palette)
 {
-    // Signal hat Vorrang: eine neue Palette beendet einen Deko-Modus
-    if (s_web_mode != LED_DECO_SIGNAL) {
-        s_web_mode = LED_DECO_SIGNAL;
+    // Signal hat Vorrang: eine neue Palette beendet einen Deko-Modus (beim
+    // Gateway auch auf den Empfängern, die setzen bei jeder Palette Signal)
+    if (s_mode != LED_DECO_SIGNAL) {
+        s_mode = LED_DECO_SIGNAL;
         ESP_LOGI(TAG, "Neue Palette, Lichtmodus zurück auf Signal");
     }
     xSemaphoreTake(s_palette_lock, portMAX_DELAY);
@@ -239,19 +261,33 @@ static void ap_off_task(void *arg)
     vTaskDelete(NULL);
 }
 
-// Per Bluetooth gesetzte Palette: wie jede andere übernehmen; im AP-Modus
-// beim ersten Mal den AP abschalten (sobald kein Gerät mehr verbunden ist)
-static void on_ble_palette(const led_palette_t *palette)
+// Im AP-Modus beim ersten Schreiben per Bluetooth (Palette oder Lichtmodus)
+// den AP abschalten (sobald kein Gerät mehr verbunden ist); danach zeigt der
+// Strip auch ohne verbundenes Gerät nicht mehr das Passwort
+static void ble_used(void)
 {
-    on_palette_changed(palette);
     if (s_client_mode || s_ble_used) {
         return;
     }
     s_ble_used = true;
-    ESP_LOGI(TAG, "Erste Palette per Bluetooth, Access Point wird abgeschaltet");
+    ESP_LOGI(TAG, "Erste Änderung per Bluetooth, Access Point wird abgeschaltet");
     if (xTaskCreate(ap_off_task, "ap_off", AP_OFF_TASK_STACK, NULL, 5, NULL) != pdPASS) {
         ESP_LOGE(TAG, "AP-Abschalt-Task konnte nicht gestartet werden");
     }
+}
+
+// Per Bluetooth gesetzte Palette: wie jede andere übernehmen
+static void on_ble_palette(const led_palette_t *palette)
+{
+    on_palette_changed(palette);
+    ble_used();
+}
+
+// Per Bluetooth gesetzter Lichtmodus
+static void on_ble_mode(led_deco_mode_t mode)
+{
+    apply_mode(mode, "Bluetooth");
+    ble_used();
 }
 
 // Per ESP-NOW empfangene Palette speichern (für den nächsten Start) und anzeigen
@@ -289,8 +325,8 @@ static void sync_palette(led_palette_t *local, uint32_t *version)
 // pulsierend, solange das Gateway gesucht wird, sonst Funkeln.
 // Client-Modus: kurz grün, dann Funkeln; nach STA_FALLBACK_MS ohne
 // Verbindung Neustart (beim Start wird dann neu zwischen Client und AP entschieden).
-// Lichtmodus per Webseite: statt Funkeln (und statt "aus") läuft der gewählte
-// Deko-Modus; die Status-Signale davor bleiben unverändert.
+// Lichtmodus (Webseite, Bluetooth, ESP-NOW): statt Funkeln (und statt "aus")
+// läuft der gewählte Deko-Modus; die Status-Signale davor bleiben unverändert.
 // Sonderfall Palette nur Schwarz ("aus"): statt Funkeln einmal alle LEDs
 // ausschalten, danach nichts mehr berechnen oder senden und nur alle
 // OFF_CHECK_MS die Zustände prüfen; eine neue Palette weckt die Task sofort.
@@ -325,7 +361,7 @@ static void display_task(void *arg)
     bool showing_password = false;
     bool showing_off = false;  // Strip ist bereits ganz dunkel
     bool palette_was_off = false;  // Funkel-Zyklen laufen noch mit Schwarz
-    static led_deco_t deco;        // Deko-Modus per Webseite
+    static led_deco_t deco;        // Deko-Modus per Lichtmodus
     led_deco_mode_t deco_mode = LED_DECO_SIGNAL;  // gerade gezeigter Deko-Modus
     const uint32_t started_ms = now_ms();
 
@@ -358,9 +394,9 @@ static void display_task(void *arg)
         } else if (show_search) {
             uint8_t level = led_pulse_level(now_ms(), SEARCH_PULSE_MS);
             fill(colors, count, led_color_scale((led_color_t){.r = 0, .g = 0, .b = 255}, level));
-        } else if (s_web_mode != LED_DECO_SIGNAL) {
+        } else if (s_mode != LED_DECO_SIGNAL) {
             showing_password = false;
-            led_deco_mode_t mode = s_web_mode;
+            led_deco_mode_t mode = s_mode;
             if (mode != deco_mode) {
                 deco_mode = mode;
                 led_deco_start(&deco, mode, count, esp_random);
@@ -536,6 +572,7 @@ static void receiver_window_task(void *arg)
         .ack_timeout_ms = ESPNOW_ACK_TIMEOUT_MS,
         .country = ESPNOW_COUNTRY,
     };
+    espnow_link_set_mode_handlers(get_mode, on_espnow_mode);
     err = espnow_link_receiver_start(&s_espnow, &rcfg, get_palette, on_espnow_palette);
     if (err != ESP_OK) {
         // Ohne Empfang hilft nur ein Neustart (öffnet auch das Fenster wieder)
@@ -657,8 +694,8 @@ void app_main(void)
         .led = s_led,
         .led_gpio_mask = LED_GPIO_ALLOWED,
         .version = app->version,
-        .get_mode = get_web_mode,
-        .set_mode = set_web_mode,
+        .get_mode = get_mode,
+        .set_mode = on_web_mode,
     };
     memcpy(web.own_mac, own_mac, sizeof(web.own_mac));
     // Empfänger haben kein Bluetooth -> Bereich auf der Seite weglassen
@@ -678,6 +715,8 @@ void app_main(void)
         ble_api_ctx_t ble = {
             .get_palette = get_palette,
             .on_palette_changed = on_ble_palette,
+            .get_mode = get_mode,
+            .set_mode = on_ble_mode,
         };
         ESP_ERROR_CHECK(ble_api_init(&ble));
         if (ble_gatt_start(ble_name) != ESP_OK) {
@@ -685,6 +724,7 @@ void app_main(void)
         }
         // Weiterleiten an ESP-NOW-Empfänger ist optional
         if (s_espnow.peer_count > 0) {
+            espnow_link_set_mode_handlers(get_mode, NULL);
             if (espnow_link_gateway_start(&s_espnow, get_palette) == ESP_OK) {
                 s_gateway_active = true;
             } else {

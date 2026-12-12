@@ -28,7 +28,7 @@ typedef enum {
     LINK_RECEIVER,
 } link_mode_t;
 
-// Eintrag der Warteschlange: HELLO (Gateway) bzw. PALETTE (Empfänger)
+// Eintrag der Warteschlange: HELLO (Gateway) bzw. PALETTE oder MODE (Empfänger)
 typedef struct {
     uint8_t src[ESPNOW_MAC_LEN];
     espnow_msg_t msg;
@@ -40,6 +40,8 @@ static espnow_link_receiver_cfg_t s_rcfg;
 static espnow_scan_t s_scan;
 static espnow_link_get_palette_t s_get_palette;
 static espnow_link_on_palette_t s_on_palette;
+static espnow_link_get_mode_t s_get_mode;
+static espnow_link_on_mode_t s_on_mode;
 static QueueHandle_t s_queue = NULL;
 static TaskHandle_t s_task = NULL;
 static atomic_bool s_connected = false;
@@ -59,7 +61,7 @@ static void recv_cb(const esp_now_recv_info_t *info, const uint8_t *data, int le
     if (s_mode == LINK_GATEWAY) {
         wanted = ev.msg.type == ESPNOW_MSG_HELLO && espnow_config_has_peer(&s_cfg, ev.src);
     } else if (s_mode == LINK_RECEIVER) {
-        wanted = ev.msg.type == ESPNOW_MSG_PALETTE &&
+        wanted = (ev.msg.type == ESPNOW_MSG_PALETTE || ev.msg.type == ESPNOW_MSG_MODE) &&
                  memcmp(ev.src, s_cfg.gateway, ESPNOW_MAC_LEN) == 0;
     }
     if (wanted && xQueueSend(s_queue, &ev, 0) != pdTRUE) {
@@ -145,7 +147,35 @@ static esp_err_t send_palette_to(const uint8_t mac[ESPNOW_MAC_LEN], const led_pa
     return err;
 }
 
-// Beantwortet HELLOs: Palette senden, wenn der Empfänger einen anderen Stand hat
+static esp_err_t send_mode_to(const uint8_t mac[ESPNOW_MAC_LEN], led_deco_mode_t mode)
+{
+    uint8_t buf[ESPNOW_PROTO_MODE_LEN];
+    int len = espnow_proto_encode_mode(mode, buf, sizeof(buf));
+    if (len < 0) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    esp_err_t err = esp_now_send(mac, buf, (size_t)len);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Lichtmodus an " MACSTR " senden fehlgeschlagen: %s", MAC2STR(mac),
+                 esp_err_to_name(err));
+    }
+    return err;
+}
+
+static led_deco_mode_t current_mode(void)
+{
+    return s_get_mode != NULL ? s_get_mode() : LED_DECO_SIGNAL;
+}
+
+void espnow_link_set_mode_handlers(espnow_link_get_mode_t get_mode, espnow_link_on_mode_t on_mode)
+{
+    s_get_mode = get_mode;
+    s_on_mode = on_mode;
+}
+
+// Beantwortet HELLOs: Palette (und ggf. Lichtmodus) senden, wenn der
+// Empfänger einen anderen Stand hat. Die Palette setzt beim Empfänger Signal,
+// der Lichtmodus danach den gewünschten Modus.
 static void gateway_task(void *arg)
 {
     link_event_t ev;
@@ -155,9 +185,12 @@ static void gateway_task(void *arg)
         }
         led_palette_t palette;
         s_get_palette(&palette);
-        if (led_palette_hash(&palette) != ev.msg.hash) {
-            ESP_LOGI(TAG, "Empfänger " MACSTR " bekommt die aktuelle Palette", MAC2STR(ev.src));
-            send_palette_to(ev.src, &palette);
+        led_deco_mode_t mode = current_mode();
+        if (espnow_proto_state_hash(&palette, mode) != ev.msg.hash) {
+            ESP_LOGI(TAG, "Empfänger " MACSTR " bekommt den aktuellen Stand", MAC2STR(ev.src));
+            if (send_palette_to(ev.src, &palette) == ESP_OK && mode != LED_DECO_SIGNAL) {
+                send_mode_to(ev.src, mode);
+            }
         }
     }
 }
@@ -227,6 +260,24 @@ esp_err_t espnow_link_gateway_send(const led_palette_t *palette)
     return result;
 }
 
+esp_err_t espnow_link_gateway_send_mode(led_deco_mode_t mode)
+{
+    if (led_deco_mode_name(mode) == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (s_mode != LINK_GATEWAY) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    esp_err_t result = ESP_OK;
+    for (size_t i = 0; i < s_cfg.peer_count; i++) {
+        esp_err_t err = send_mode_to(s_cfg.peers[i], mode);
+        if (err != ESP_OK) {
+            result = err;
+        }
+    }
+    return result;
+}
+
 static void set_channel(uint8_t channel)
 {
     esp_err_t err = esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
@@ -241,7 +292,8 @@ static bool send_hello(void)
     led_palette_t palette;
     s_get_palette(&palette);
     uint8_t buf[ESPNOW_PROTO_HEADER_LEN];
-    int len = espnow_proto_encode_hello(led_palette_hash(&palette), buf, sizeof(buf));
+    int len = espnow_proto_encode_hello(espnow_proto_state_hash(&palette, current_mode()),
+                                        buf, sizeof(buf));
     // Alte Bestätigungen (nach Zeitüberschreitung) verwerfen
     xTaskNotifyStateClear(NULL);
     ulTaskNotifyValueClear(NULL, UINT32_MAX);
@@ -255,8 +307,17 @@ static bool send_hello(void)
     return value == NOTIFY_ACK;
 }
 
-// Empfangene Paletten bis zum Ablauf von wait_ms abarbeiten
-static void handle_palettes(uint32_t wait_ms)
+// Empfänger: Lichtmodus melden, wenn er vom aktuellen abweicht
+static void apply_mode(led_deco_mode_t mode)
+{
+    if (s_on_mode != NULL && current_mode() != mode) {
+        ESP_LOGI(TAG, "Lichtmodus vom Gateway: %s", led_deco_mode_name(mode));
+        s_on_mode(mode);
+    }
+}
+
+// Empfangene Paletten und Lichtmodi bis zum Ablauf von wait_ms abarbeiten
+static void handle_messages(uint32_t wait_ms)
 {
     const TickType_t start = xTaskGetTickCount();
     const TickType_t wait = pdMS_TO_TICKS(wait_ms);
@@ -266,12 +327,18 @@ static void handle_palettes(uint32_t wait_ms)
         if (elapsed >= wait || xQueueReceive(s_queue, &ev, wait - elapsed) != pdTRUE) {
             return;
         }
+        if (ev.msg.type == ESPNOW_MSG_MODE) {
+            apply_mode(ev.msg.mode);
+            continue;
+        }
         led_palette_t current;
         s_get_palette(&current);
         if (led_palette_hash(&current) != ev.msg.hash && s_on_palette != NULL) {
             ESP_LOGI(TAG, "Neue Palette vom Gateway (%u Farben)", (unsigned)ev.msg.palette.count);
             s_on_palette(&ev.msg.palette);
         }
+        // Eine Palette vom Gateway bedeutet dort Signal
+        apply_mode(LED_DECO_SIGNAL);
     }
 }
 
@@ -293,7 +360,7 @@ static void receiver_task(void *arg)
             }
         }
         atomic_store(&s_connected, s_scan.state == ESPNOW_SCAN_CONNECTED);
-        handle_palettes(espnow_scan_wait_ms(&s_scan));
+        handle_messages(espnow_scan_wait_ms(&s_scan));
     }
 }
 
@@ -377,5 +444,7 @@ void espnow_link_stop(void)
     }
     esp_now_deinit();
     s_mode = LINK_OFF;
+    s_get_mode = NULL;
+    s_on_mode = NULL;
     atomic_store(&s_connected, false);
 }

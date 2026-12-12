@@ -19,6 +19,11 @@
 #define PALETTE_CHR_UUID  BLE_UUID128_INIT(0x03, 0x0f, 0xaa, 0xf8, 0x24, 0x66, 0x4d, 0x90, \
                                            0x87, 0x43, 0x13, 0x28, 0x45, 0x64, 0xe1, 0xe5)
 
+// Characteristic "Light mode" (Lesen/Schreiben, Name wie bei /api/mode):
+// 6504e676-fbfc-4052-9840-e1af0f75dc9e
+#define MODE_CHR_UUID     BLE_UUID128_INIT(0x9e, 0xdc, 0x75, 0x0f, 0xaf, 0xe1, 0x40, 0x98, \
+                                           0x52, 0x40, 0xfc, 0xfb, 0x76, 0xe6, 0x04, 0x65)
+
 #define ADV_INTERVAL_MIN_MS  200
 #define ADV_INTERVAL_MAX_MS  300
 
@@ -26,11 +31,15 @@ static const char *TAG = "ble_gatt";
 
 static const ble_uuid128_t s_svc_uuid = PALETTE_SVC_UUID;
 static const ble_uuid128_t s_chr_uuid = PALETTE_CHR_UUID;
+static const ble_uuid128_t s_mode_chr_uuid = MODE_CHR_UUID;
 static uint16_t s_chr_val_handle;
+static uint16_t s_mode_chr_val_handle;
 static uint8_t s_own_addr_type;
 
 static int palette_access(uint16_t conn_handle, uint16_t attr_handle,
                           struct ble_gatt_access_ctxt *ctxt, void *arg);
+static int mode_access(uint16_t conn_handle, uint16_t attr_handle,
+                       struct ble_gatt_access_ctxt *ctxt, void *arg);
 static void start_advertising(void);
 
 static const struct ble_gatt_svc_def s_services[] = {
@@ -43,6 +52,12 @@ static const struct ble_gatt_svc_def s_services[] = {
                 .access_cb = palette_access,
                 .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_WRITE,
                 .val_handle = &s_chr_val_handle,
+            },
+            {
+                .uuid = &s_mode_chr_uuid.u,
+                .access_cb = mode_access,
+                .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_WRITE,
+                .val_handle = &s_mode_chr_val_handle,
             },
             {0},  // Ende der Characteristics
         },
@@ -81,6 +96,47 @@ static int palette_access(uint16_t conn_handle, uint16_t attr_handle,
         }
         if (err != ESP_OK) {
             ESP_LOGW(TAG, "Palette setzen fehlgeschlagen: %s", esp_err_to_name(err));
+            return BLE_ATT_ERR_UNLIKELY;
+        }
+        return 0;
+    }
+
+    return BLE_ATT_ERR_UNLIKELY;
+}
+
+// Lese- und Schreibzugriffe auf den Lichtmodus an ble_api weiterreichen
+static int mode_access(uint16_t conn_handle, uint16_t attr_handle,
+                       struct ble_gatt_access_ctxt *ctxt, void *arg)
+{
+    uint8_t buf[BLE_API_MODE_MAX_LEN];
+
+    if (ctxt->op == BLE_GATT_ACCESS_OP_READ_CHR) {
+        int len = ble_api_mode_read(buf, sizeof(buf));
+        if (len < 0) {
+            return BLE_ATT_ERR_UNLIKELY;
+        }
+        return os_mbuf_append(ctxt->om, buf, (uint16_t)len) == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+    }
+
+    if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR) {
+        uint16_t total = OS_MBUF_PKTLEN(ctxt->om);
+        if (total == 0 || total > sizeof(buf)) {
+            ESP_LOGW(TAG, "Lichtmodus mit ungültiger Länge %u abgelehnt", (unsigned)total);
+            return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+        }
+        uint16_t len = 0;
+        if (ble_hs_mbuf_to_flat(ctxt->om, buf, sizeof(buf), &len) != 0) {
+            return BLE_ATT_ERR_UNLIKELY;
+        }
+        esp_err_t err = ble_api_mode_write(buf, len);
+        if (err == ESP_ERR_INVALID_SIZE) {
+            return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+        }
+        if (err == ESP_ERR_NOT_FOUND) {
+            return BLE_ATT_ERR_VALUE_NOT_ALLOWED;
+        }
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Lichtmodus setzen fehlgeschlagen: %s", esp_err_to_name(err));
             return BLE_ATT_ERR_UNLIKELY;
         }
         return 0;
