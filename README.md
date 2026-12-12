@@ -194,6 +194,10 @@ The start page (`/`) depends on the mode: as a Wi-Fi client it shows the
 **Farben** page, as an access point (also on ESP-NOW receivers) the **WLAN**
 settings, so a new device can be set up right away.
 
+The browser tab shows the hostname and the Bluetooth name, e.g.
+`led-signal-basis / LED Signal – LED-Signal`, so several devices are easy to
+tell apart (a Bluetooth name equal to the hostname is shown only once).
+
 A menu at the top switches between four pages:
 
 - **Farben** (`/colors`): the color palette as round color swatches. Click a

@@ -22,6 +22,12 @@ void web_form_trim(char *s);
 // Ersetzt & < > " ' durch HTML-Entities. false, wenn out zu klein ist.
 bool web_html_escape(const char *in, char *out, size_t out_len);
 
+// Setzt die Namen für den Tab-Titel aller Seiten: "<hostname> / <ble_name> – LED-Signal".
+// NULL oder leer lässt den Namen weg, ein BLE-Name gleich dem Hostnamen steht nur einmal;
+// ohne beide Namen bleibt "LED-Signal". false (Titel dann "LED-Signal"), wenn der
+// maskierte Titel nicht in den Puffer passt.
+bool web_form_set_title_names(const char *hostname, const char *ble_name);
+
 // Unterseiten der Einstellungen (Untermenü); Pfade /wifi, /ble, /espnow, /led
 typedef enum {
     WEB_SETTINGS_WIFI = 0,   // WLAN und Hostname (/wifi)

@@ -12,6 +12,7 @@
 #include "net_config.h"
 
 #define WEB_TITLE "LED-Signal"  // Tab-Titel und Name in der Kopfleiste
+#define WEB_TITLE_MAX 256        // Puffer für den maskierten Tab-Titel mit Namen
 #define WEB_LANG_COOKIE_AGE "31536000"  // Sprachwahl ein Jahr im Browser merken
 
 // Wert einer Hex-Ziffer, -1 bei ungültigem Zeichen
@@ -471,6 +472,36 @@ static bool append_lang_link(char *buf, size_t len, size_t *pos, web_lang_t link
         href, title, web_lang_code(link), label);
 }
 
+// Tab-Titel aller Seiten (bereits HTML-maskiert); ohne Namen nur WEB_TITLE
+static char s_title[WEB_TITLE_MAX] = WEB_TITLE;
+
+bool web_form_set_title_names(const char *hostname, const char *ble_name)
+{
+    bool has_host = hostname != NULL && hostname[0] != '\0';
+    // Gleicher BLE-Name wie Hostname wird nur einmal gezeigt
+    bool has_ble = ble_name != NULL && ble_name[0] != '\0' &&
+                   !(has_host && strcmp(hostname, ble_name) == 0);
+    char host[WEB_TITLE_MAX], ble[WEB_TITLE_MAX];
+    if (!web_html_escape(has_host ? hostname : NULL, host, sizeof(host)) ||
+        !web_html_escape(has_ble ? ble_name : NULL, ble, sizeof(ble))) {
+        snprintf(s_title, sizeof(s_title), WEB_TITLE);
+        return false;
+    }
+    int n;
+    if (has_host && has_ble) {
+        n = snprintf(s_title, sizeof(s_title), "%s / %s – " WEB_TITLE, host, ble);
+    } else if (has_host || has_ble) {
+        n = snprintf(s_title, sizeof(s_title), "%s – " WEB_TITLE, has_host ? host : ble);
+    } else {
+        n = snprintf(s_title, sizeof(s_title), WEB_TITLE);
+    }
+    if (n < 0 || (size_t)n >= sizeof(s_title)) {
+        snprintf(s_title, sizeof(s_title), WEB_TITLE);
+        return false;
+    }
+    return true;
+}
+
 // Gemeinsamer Kopf aller Seiten: Stylesheet, Kopfleiste mit Menü (aktuelle
 // Seite markiert, Farben nur mit show_colors) und Sprachschalter (lädt href neu),
 // Beginn des Inhalts
@@ -481,9 +512,9 @@ static bool append_head(char *buf, size_t len, size_t *pos, page_t page, bool sh
     bool ok = append(buf, len, pos,
                   "<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">"
                   "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                  "<title>" WEB_TITLE "</title><link rel=\"stylesheet\" href=\"/style.css\">"
+                  "<title>%s</title><link rel=\"stylesheet\" href=\"/style.css\">"
                   "</head><body><header><span class=\"brand\">" WEB_TITLE "</span><nav>",
-                  web_lang_code(lang));
+                  web_lang_code(lang), s_title);
     if (ok && show_colors) {
         ok = append(buf, len, pos, "<a href=\"/colors\"%s>%s</a><a href=\"/modes\"%s>%s</a>",
                     page == PAGE_COLORS ? " class=\"cur\"" : "", t->colors,

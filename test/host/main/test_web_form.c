@@ -176,6 +176,86 @@ static void test_trim_only_spaces_and_nothing_to_do(void)
     web_form_trim(NULL);
 }
 
+// Tab-Titel der Farben-Seite (gemeinsamer Kopf aller Seiten) nach out
+static void render_title(char *out, size_t out_len)
+{
+    static char buf[16384];
+    TEST_ASSERT_GREATER_THAN(0, web_colors_page_render(buf, sizeof(buf)));
+    const char *start = strstr(buf, "<title>");
+    TEST_ASSERT_NOT_NULL(start);
+    start += strlen("<title>");
+    const char *end = strstr(start, "</title>");
+    TEST_ASSERT_NOT_NULL(end);
+    size_t n = (size_t)(end - start);
+    TEST_ASSERT_LESS_THAN(out_len, n);
+    memcpy(out, start, n);
+    out[n] = '\0';
+}
+
+static void test_title_default_without_names(void)
+{
+    char title[300];
+    TEST_ASSERT_TRUE(web_form_set_title_names(NULL, NULL));
+    render_title(title, sizeof(title));
+    TEST_ASSERT_EQUAL_STRING("LED-Signal", title);
+    TEST_ASSERT_TRUE(web_form_set_title_names("", ""));
+    render_title(title, sizeof(title));
+    TEST_ASSERT_EQUAL_STRING("LED-Signal", title);
+}
+
+static void test_title_with_hostname_and_ble_name(void)
+{
+    char title[300];
+    TEST_ASSERT_TRUE(web_form_set_title_names("baum", "Baum-BLE"));
+    render_title(title, sizeof(title));
+    TEST_ASSERT_EQUAL_STRING("baum / Baum-BLE – LED-Signal", title);
+    // Nur einer der Namen
+    TEST_ASSERT_TRUE(web_form_set_title_names("baum", NULL));
+    render_title(title, sizeof(title));
+    TEST_ASSERT_EQUAL_STRING("baum – LED-Signal", title);
+    TEST_ASSERT_TRUE(web_form_set_title_names("", "Baum-BLE"));
+    render_title(title, sizeof(title));
+    TEST_ASSERT_EQUAL_STRING("Baum-BLE – LED-Signal", title);
+    // Gleicher Name nur einmal
+    TEST_ASSERT_TRUE(web_form_set_title_names("baum", "baum"));
+    render_title(title, sizeof(title));
+    TEST_ASSERT_EQUAL_STRING("baum – LED-Signal", title);
+    web_form_set_title_names(NULL, NULL);
+}
+
+static void test_title_escapes_and_on_all_pages(void)
+{
+    char title[300];
+    TEST_ASSERT_TRUE(web_form_set_title_names("a<b", "\"x\"&"));
+    render_title(title, sizeof(title));
+    TEST_ASSERT_EQUAL_STRING("a&lt;b / &quot;x&quot;&amp; – LED-Signal", title);
+
+    // Auch Einstellungen, Status und Lichtmodi tragen den Titel
+    static char buf[16384];
+    const char *expect = "<title>a&lt;b / &quot;x&quot;&amp; – LED-Signal</title>";
+    web_page_info_t info = { .hostname = "a<b", .ip = "1.2.3.4", .version = "1" };
+    TEST_ASSERT_GREATER_THAN(0, web_page_render(buf, sizeof(buf), &info));
+    TEST_ASSERT_NOT_NULL(strstr(buf, expect));
+    TEST_ASSERT_GREATER_THAN(0, web_status_page_render(buf, sizeof(buf), &info));
+    TEST_ASSERT_NOT_NULL(strstr(buf, expect));
+    TEST_ASSERT_GREATER_THAN(0, web_modes_page_render_lang(buf, sizeof(buf), WEB_LANG_EN));
+    TEST_ASSERT_NOT_NULL(strstr(buf, expect));
+    web_form_set_title_names(NULL, NULL);
+}
+
+static void test_title_too_long_falls_back(void)
+{
+    // 100 Anführungszeichen werden maskiert 600 Zeichen lang
+    char name[101];
+    memset(name, '"', 100);
+    name[100] = '\0';
+    char title[300];
+    TEST_ASSERT_FALSE(web_form_set_title_names(name, "ble"));
+    render_title(title, sizeof(title));
+    TEST_ASSERT_EQUAL_STRING("LED-Signal", title);
+    web_form_set_title_names(NULL, NULL);
+}
+
 // Wird von test_main.c aufgerufen
 void run_web_form_tests(void)
 {
@@ -194,4 +274,8 @@ void run_web_form_tests(void)
     RUN_TEST(test_trim_both_ends);
     RUN_TEST(test_trim_keeps_inner_spaces);
     RUN_TEST(test_trim_only_spaces_and_nothing_to_do);
+    RUN_TEST(test_title_default_without_names);
+    RUN_TEST(test_title_with_hostname_and_ble_name);
+    RUN_TEST(test_title_escapes_and_on_all_pages);
+    RUN_TEST(test_title_too_long_falls_back);
 }

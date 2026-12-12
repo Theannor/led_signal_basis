@@ -109,6 +109,14 @@ static void fill_page_info(httpd_req_t *req, web_page_info_t *info, page_bufs_t 
     };
 }
 
+// Tab-Titel der Seiten mit aktuellem Hostnamen und Bluetooth-Namen
+static void update_page_title(void)
+{
+    if (!web_form_set_title_names(s_ctx.config.hostname, s_ctx.ble_name)) {
+        ESP_LOGW(TAG, "Namen passen nicht in den Seitentitel");
+    }
+}
+
 // HTML-Seite mit render bauen und senden
 static esp_err_t send_rendered(httpd_req_t *req, const char *status,
                                int (*render)(char *, size_t, const web_page_info_t *),
@@ -118,6 +126,7 @@ static esp_err_t send_rendered(httpd_req_t *req, const char *status,
     if (page == NULL) {
         return ESP_ERR_NO_MEM;
     }
+    update_page_title();
     int len = render(page, WEB_PAGE_MAX, info);
     esp_err_t err;
     if (len < 0) {
@@ -199,6 +208,7 @@ static esp_err_t send_lang_page(httpd_req_t *req, int (*render)(char *, size_t, 
     if (page == NULL) {
         return ESP_ERR_NO_MEM;
     }
+    update_page_title();
     int len = render(page, WEB_PAGE_MAX, lang);
     esp_err_t err;
     if (len < 0) {
