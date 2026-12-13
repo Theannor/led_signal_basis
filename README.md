@@ -483,7 +483,7 @@ speed, default hostname, default Bluetooth name) are `#define`s at the top of `m
 | `components/net_name/` | mDNS: `<hostname>.local` and the HTTP service; stop again |
 | `components/web_server/` | HTTP server: `GET /` start page (colors as client, Wi-Fi settings as access point), `GET /wifi`, `/ble`, `/espnow`, `/led` settings subpages, `GET /status` status page, `POST /config` save + restart, `GET /colors` palette page, `GET /style.css` stylesheet, `GET`/`PUT /api/colors` REST API, `POST /ble` Bluetooth name + restart, `POST /espnow` ESP-NOW role + restart, `POST /led` LED pin and count + restart, `GET /api/version` firmware version, `GET /modes` light mode page, `GET`/`PUT /api/mode` light mode |
 | `docs/` | User guides for end users in German and English (Markdown) |
-| `tools/` | `ble_set_colors.py`: example Bluetooth client (Python, bleak); `project_version.cmake`: version number from the Git tag; `docs_pdf.cmake`, `docs_links_to_pdf.lua`, `docs_pdf_style.typ`: user guides as PDF |
+| `tools/` | `ble_set_colors.py`: example Bluetooth client (Python, bleak); `project_version.cmake`: version number from the Git tag; `docs_pdf.cmake`, `docs_links_to_pdf.lua`, `docs_pdf_style.typ`: user guides as PDF; `docs_booklet*`: A5 booklet version |
 | `test/host/` | Unity + CMock tests that run on the Linux host, no board needed |
 
 ## Build and flash
@@ -513,6 +513,29 @@ This needs [Pandoc](https://pandoc.org/) and [Typst](https://typst.app/)
 (Arch: `pacman -S pandoc-cli typst`). Without them the build prints
 `Anleitungen als PDF: übersprungen` and builds the firmware as usual.
 Links between the guides point to the other PDF.
+
+Each guide is also built in A5 as a booklet to print on A4:
+
+- `anleitung-booklet.pdf`, `user-guide-booklet.pdf`: two A5 pages per A4
+  landscape page, already in booklet order. Print **double-sided, flip on the
+  short edge**, at **actual size** (no "fit to page"). Stack the sheets in
+  print order, fold them in the middle, done (staple if you like).
+  Missing pages up to the next multiple of 4 stay blank at the end.
+
+  On Linux (CUPS), from the project folder:
+
+  ```sh
+  lp -o media=A4 -o sides=two-sided-short-edge build/docs/anleitung-booklet.pdf
+  lp -o media=A4 -o sides=two-sided-short-edge build/docs/user-guide-booklet.pdf
+  ```
+
+  `lp` prints on the default printer (`lpstat -d` shows it); add
+  `-d <printer>` for another one (`lpstat -p` lists them).
+- `anleitung-a5.pdf`, `user-guide-a5.pdf`: the same A5 pages one by one,
+  e.g. for the screen.
+
+Font size and margins of the A5 version are in `tools/docs_booklet.yaml`;
+they are chosen so each guide fits on 8 A5 pages (2 A4 sheets).
 
 ## Versioning
 

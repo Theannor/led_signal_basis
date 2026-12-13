@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Theannor
+#
+# Pandoc-Metadaten für die A5-Fassung der Anleitungen (Heft zum Falten).
+# Schrift und Ränder so gewählt, dass jede Anleitung auf 8 A5-Seiten passt
+# (= 2 A4-Blätter, keine leeren Seiten).
+papersize: a5
+fontsize: 9.5pt
+margin:
+  x: 1.4cm
+  y: 1.4cm
