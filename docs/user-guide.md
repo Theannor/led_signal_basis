@@ -14,7 +14,7 @@ either.
 
 | Detail | Value |
 |:-------|-------|
-| **Number of LEDs** (filled in before delivery) | ________ |
+| **Number of LEDs** (depends on the hardware you use) | ________ |
 | **Hostname** (you choose it in step 5; unchanged: `led-signal-basis`) | ________ |
 
 In this guide, **`<hostname>`** stands for the hostname you wrote down here.

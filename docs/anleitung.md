@@ -15,7 +15,7 @@ Vorwissen brauchen Sie für beides nicht.
 
 | Angabe | Wert |
 |:-------|------|
-| **Anzahl LEDs** (wird vor der Auslieferung eingetragen) | ________ |
+| **Anzahl LEDs** (Wert hängt von der verwendeten Hardware ab) | ________ |
 | **Hostname** (wählen Sie in Schritt 5; ohne Änderung: `led-signal-basis`) | ________ |
 
 In dieser Anleitung steht **`<Hostname>`** für den Hostnamen, den Sie hier
