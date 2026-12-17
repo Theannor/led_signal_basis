@@ -52,6 +52,7 @@ void run_button_tests(void);
 void run_button_press_tests(void);
 void run_led_output_park_tests(void);
 void run_web_modes_tests(void);
+void run_web_system_tests(void);
 
 void setUp(void)
 {
@@ -138,5 +139,6 @@ void app_main(void)
     run_button_press_tests();
     run_led_output_park_tests();
     run_web_modes_tests();
+    run_web_system_tests();
     exit(UNITY_END());
 }

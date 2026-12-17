@@ -36,6 +36,42 @@ typedef enum {
     WEB_SETTINGS_LED,        // LED-Strip (/led)
 } web_settings_page_t;
 
+// Grund des letzten Neustarts, zusammengefasst für die System-Seite
+typedef enum {
+    WEB_RESET_UNKNOWN = 0,   // nicht bestimmbar
+    WEB_RESET_POWERON,       // Einschalten
+    WEB_RESET_EXT,           // externer Reset-Pin
+    WEB_RESET_SW,            // Neustart durch die Firmware (z. B. nach dem Speichern)
+    WEB_RESET_PANIC,         // Absturz
+    WEB_RESET_WDT,           // Watchdog
+    WEB_RESET_DEEPSLEEP,     // Aufwachen aus dem Deep Sleep
+    WEB_RESET_BROWNOUT,      // Spannungseinbruch
+    WEB_RESET_USB,           // über USB (z. B. beim Flashen)
+    WEB_RESET_OTHER,         // anderer Grund
+    WEB_RESET_COUNT
+} web_reset_t;
+
+// Systemdaten für die System-Seite (0 bzw. NULL = unbekannt)
+typedef struct {
+    const char *chip;        // Chip-Modell, z. B. "ESP32-C3"
+    unsigned revision;       // Chip-Revision im Format MXX: 4 = v0.4, 301 = v3.1
+    unsigned cores;          // CPU-Kerne
+    unsigned cpu_mhz;        // CPU-Takt
+    bool wifi;               // Funk: WLAN
+    bool ble;                // Funk: Bluetooth LE
+    bool bt_classic;         // Funk: Bluetooth Classic
+    uint32_t flash_bytes;    // Größe des Flash-Speichers
+    uint32_t ram_total;      // interner RAM für den Heap, gesamt
+    uint32_t ram_free;       // davon frei
+    uint32_t ram_min_free;   // kleinster freier RAM seit dem Start
+    uint32_t ram_largest;    // größter freier Block
+    uint32_t psram_total;    // PSRAM gesamt (0 = kein PSRAM, Zeilen entfallen)
+    uint32_t psram_free;     // PSRAM frei
+    uint64_t uptime_s;       // Sekunden seit dem Start
+    web_reset_t reset;       // Grund des letzten Neustarts
+    const char *idf_version; // ESP-IDF-Version
+} web_system_info_t;
+
 // Daten für die Konfigurationsseite (Texte dürfen NULL sein)
 typedef struct {
     web_lang_t lang;         // Sprache der Seite (0 = Deutsch)
@@ -59,6 +95,8 @@ typedef struct {
     uint64_t led_gpio_mask;      // wählbare GPIOs (0 = ohne LED-Bereich)
     unsigned led_gpio;           // gespeicherter GPIO der Datenleitung
     unsigned led_count;          // gespeicherte Anzahl LEDs
+    // System-Seite
+    const web_system_info_t *system;  // Systemdaten (NULL = alles unbekannt)
 } web_page_info_t;
 
 // Baut die Unterseite info->settings_page der Einstellungen (Menü, im Empfänger-Modus
@@ -68,10 +106,16 @@ typedef struct {
 // Das Client-Passwort wird nie in die Seite geschrieben.
 int web_page_render(char *buf, size_t len, const web_page_info_t *info);
 
-// Baut die Status-Seite (Modus, IP, Hostname, ESP-NOW-MAC, Version; mit Menü) nach buf.
-// Nutzt aus info nur lang, client_mode, receiver_mode, ip, hostname, own_mac und version.
+// Baut die Status-Unterseite "Betrieb" (Modus, IP, Hostname, ESP-NOW-MAC, Version; mit
+// Menü und Untermenü Betrieb | System) nach buf. Nutzt aus info nur lang, client_mode,
+// receiver_mode, ip, hostname, own_mac und version.
 // Gibt die Länge zurück, -1 wenn buf zu klein ist.
 int web_status_page_render(char *buf, size_t len, const web_page_info_t *info);
+
+// Baut die Status-Unterseite "System" (Chip, Speicher, Laufzeit aus info->system; mit
+// Menü und Untermenü) nach buf. Nutzt aus info nur lang, receiver_mode und system.
+// PSRAM-Zeilen nur mit psram_total > 0. Gibt die Länge zurück, -1 wenn buf zu klein ist.
+int web_system_page_render(char *buf, size_t len, const web_page_info_t *info);
 
 // Baut die Farben-Seite (mit Menü) in der Sprache lang nach buf. Die Seite lädt
 // und speichert die Palette per JavaScript über GET/PUT /api/colors.

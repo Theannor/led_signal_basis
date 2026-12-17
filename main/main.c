@@ -39,6 +39,7 @@
 #include "net_name.h"
 #include "palette_store.h"
 #include "password_store.h"
+#include "system_info.h"
 #include "web_server.h"
 #include "wifi_ap.h"
 #include "wifi_sta.h"
@@ -770,6 +771,7 @@ void app_main(void)
         .version = app->version,
         .get_mode = get_mode,
         .set_mode = on_web_mode,
+        .get_system = system_info_read,
     };
     memcpy(web.own_mac, own_mac, sizeof(web.own_mac));
     // Empfänger haben kein Bluetooth -> Bereich auf der Seite weglassen

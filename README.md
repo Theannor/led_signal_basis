@@ -225,8 +225,15 @@ A menu at the top switches between four pages:
   color, then "Speichern". The page itself uses the REST API below.
 - **Lichtmodus** (`/modes`): one button per light mode, see
   [Light modes over Wi-Fi, Bluetooth and ESP-NOW](#light-modes-over-wi-fi-bluetooth-and-esp-now).
-- **Status** (`/status`): mode, IP address, hostname, ESP-NOW MAC address and
-  firmware version.
+- **Status**, with two subpages:
+  - **Betrieb** (`/status`): mode, IP address, hostname, ESP-NOW MAC address and
+    firmware version.
+  - **System** (`/system`): chip model and revision, CPU cores and clock, radio
+    (Wi-Fi, Bluetooth LE, Bluetooth Classic), flash size; RAM total, free,
+    lowest free since start and largest free block (PSRAM too, if the board has
+    any); time since start, reason of the last restart (power on, firmware,
+    deep sleep wake-up, watchdog, …) and ESP-IDF version. The values are read
+    fresh on every page load.
 - **Einstellungen**: the settings, split into subpages, see below.
 
 The pages are in German or English. By default the device follows the
@@ -235,7 +242,8 @@ over English, English otherwise, and German when the browser sends no language
 at all. The **DE | EN** switch in the header overrides this for that browser;
 it stores the choice in a cookie (`lang`, kept for one year). Messages after
 saving and the `error` texts of the REST API use the same language. The page
-names below are the German ones; in English they are **Colors**, **Light mode**, **Status** and **Settings**.
+names below are the German ones; in English they are **Colors**, **Light mode**, **Status** (subpages **Operation** and
+**System**) and **Settings**.
 
 All pages share one stylesheet, `/style.css`, stored in flash and cached by
 the browser for an hour. It follows the light/dark setting of the device and
@@ -484,6 +492,7 @@ speed, default hostname, default Bluetooth name) are `#define`s at the top of `m
 |------|---------|
 | `main/` | Application: settings, boot flow (client, AP or decoration mode), `display`, `deco` and `button` FreeRTOS tasks |
 | `components/led_signal/` | Hardware-independent logic: colors, rainbow and pulsing (`led_color.h`), twinkling (`led_twinkle.h`), decoration light modes and their names/JSON for the REST API (`led_deco.h`), button debouncing (`button_debounce.h`), short and long presses (`button_press.h`), color palette, its JSON and binary formats and checksum (`led_palette.h`), AP password (`led_password.h`), LED pin and count validation (`led_config.h`), Wi-Fi settings, AP SSID and Bluetooth name validation (`net_config.h`), form parsing and HTML pages (`web_form.h`), page language and messages in German and English (`web_lang.h`), ESP-NOW settings and MAC lists (`espnow_config.h`), ESP-NOW messages (`espnow_proto.h`), channel search (`espnow_scan.h`) |
+| `components/system_info/` | Reads chip model, revision, cores, CPU clock, flash size, RAM, uptime and restart reason for the System page (`system_info_read()`, board only); chip names and restart reasons are mapped in host-tested code |
 | `components/button_input/` | Push button input: GPIO with internal pull-up, read the level (`button_input.h`) |
 | `components/led_output/` | Thin wrapper around the `espressif/led_strip` driver (SPI backend with DMA, so radio load does not cause flicker): `led_output_init()`, `led_output_show()`, and `led_output_park()` / `led_output_unpark()` to hold the data line low during deep sleep |
 | `components/password_store/` | Loads the AP password from NVS, or creates and saves a new one |
@@ -498,7 +507,7 @@ speed, default hostname, default Bluetooth name) are `#define`s at the top of `m
 | `components/wifi_ap/` | Starts the Wi-Fi access point, counts connected devices, remembers when the last one left, switches the access point off again |
 | `components/wifi_sta/` | Joins a Wi-Fi as client with timeout, reconnects after drop-outs |
 | `components/net_name/` | mDNS: `<hostname>.local` and the HTTP service; stop again |
-| `components/web_server/` | HTTP server: `GET /` start page (colors as client, Wi-Fi settings as access point), `GET /wifi`, `/ble`, `/espnow`, `/led` settings subpages, `GET /status` status page, `POST /config` save + restart, `GET /colors` palette page, `GET /style.css` stylesheet, `GET`/`PUT /api/colors` REST API, `POST /ble` Bluetooth name + restart, `POST /espnow` ESP-NOW role + restart, `POST /led` LED pin and count + restart, `GET /api/version` firmware version, `GET /modes` light mode page, `GET`/`PUT /api/mode` light mode |
+| `components/web_server/` | HTTP server: `GET /` start page (colors as client, Wi-Fi settings as access point), `GET /wifi`, `/ble`, `/espnow`, `/led` settings subpages, `GET /status` and `GET /system` status subpages (operation, system info), `POST /config` save + restart, `GET /colors` palette page, `GET /style.css` stylesheet, `GET`/`PUT /api/colors` REST API, `POST /ble` Bluetooth name + restart, `POST /espnow` ESP-NOW role + restart, `POST /led` LED pin and count + restart, `GET /api/version` firmware version, `GET /modes` light mode page, `GET`/`PUT /api/mode` light mode |
 | `docs/` | User guides for end users in German and English (Markdown) |
 | `tools/` | `ble_set_colors.py`: example Bluetooth client (Python, bleak); `project_version.cmake`: version number from the Git tag; `docs_pdf.cmake`, `docs_links_to_pdf.lua`, `docs_pdf_style.typ`: user guides as PDF; `docs_booklet*`: A5 booklet version |
 | `test/host/` | Unity + CMock tests that run on the Linux host, no board needed |
@@ -588,7 +597,7 @@ features. The part after `+` (commit, uncommitted changes) is a PEP 440
 *local version*.
 
 The version appears in the boot log (`main: led_signal_basis Version 2026.1`),
-on the *Status* page, and at `GET /api/version`.
+on the *Status* page (*Betrieb*), and at `GET /api/version`.
 CMake only reads the tag when the project is configured: after setting a new
 tag, run `idf.py reconfigure` (or a clean build) so the version is updated.
 

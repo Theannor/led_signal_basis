@@ -311,6 +311,28 @@ typedef struct {
     const char *mode_name[LED_DECO_SIGNAL + 1];
     const char *mode_desc[LED_DECO_SIGNAL + 1];
     const char *js_mode_failed;        // im JavaScript (ohne ' und \)
+    // Untermenü der Status-Seite und System-Seite
+    const char *status_operation;
+    const char *status_system;
+    const char *chip;
+    const char *chip_model;
+    const char *chip_revision;
+    const char *cpu_cores;
+    const char *cpu_clock;
+    const char *radio;
+    const char *memory;
+    const char *ram_total;
+    const char *ram_free;
+    const char *ram_min_free;
+    const char *ram_largest;
+    const char *psram_total;
+    const char *psram_free;
+    const char *runtime;
+    const char *uptime;
+    const char *uptime_fmt;            // %u (Tage), %02u:%02u:%02u (Stunden, Minuten, Sekunden)
+    const char *last_reset;
+    const char *unknown;
+    const char *reset_name[WEB_RESET_COUNT];
 } page_text_t;
 
 static const page_text_t TEXT_DE = {
@@ -384,6 +406,38 @@ static const page_text_t TEXT_DE = {
                             "und die Farbe fällt langsam nach unten.",
     },
     .js_mode_failed = "Umschalten fehlgeschlagen.",
+    .status_operation = "Betrieb",
+    .status_system = "System",
+    .chip = "Chip",
+    .chip_model = "Modell",
+    .chip_revision = "Revision",
+    .cpu_cores = "CPU-Kerne",
+    .cpu_clock = "CPU-Takt",
+    .radio = "Funk",
+    .memory = "Speicher",
+    .ram_total = "RAM gesamt",
+    .ram_free = "RAM frei",
+    .ram_min_free = "RAM frei (Minimum seit Start)",
+    .ram_largest = "Größter freier Block",
+    .psram_total = "PSRAM gesamt",
+    .psram_free = "PSRAM frei",
+    .runtime = "Laufzeit",
+    .uptime = "Seit dem Start",
+    .uptime_fmt = "%u Tg. %02u:%02u:%02u",
+    .last_reset = "Letzter Neustart",
+    .unknown = "unbekannt",
+    .reset_name = {
+        [WEB_RESET_UNKNOWN] = "unbekannt",
+        [WEB_RESET_POWERON] = "Einschalten",
+        [WEB_RESET_EXT] = "Reset-Pin",
+        [WEB_RESET_SW] = "durch die Firmware",
+        [WEB_RESET_PANIC] = "Absturz",
+        [WEB_RESET_WDT] = "Watchdog",
+        [WEB_RESET_DEEPSLEEP] = "Aufwachen aus dem Deep Sleep",
+        [WEB_RESET_BROWNOUT] = "Spannungseinbruch",
+        [WEB_RESET_USB] = "über USB",
+        [WEB_RESET_OTHER] = "anderer Grund",
+    },
 };
 
 static const page_text_t TEXT_EN = {
@@ -457,6 +511,38 @@ static const page_text_t TEXT_EN = {
                             "and the color slowly falls down.",
     },
     .js_mode_failed = "Switching failed.",
+    .status_operation = "Operation",
+    .status_system = "System",
+    .chip = "Chip",
+    .chip_model = "Model",
+    .chip_revision = "Revision",
+    .cpu_cores = "CPU cores",
+    .cpu_clock = "CPU clock",
+    .radio = "Radio",
+    .memory = "Memory",
+    .ram_total = "RAM total",
+    .ram_free = "RAM free",
+    .ram_min_free = "RAM free (lowest since start)",
+    .ram_largest = "Largest free block",
+    .psram_total = "PSRAM total",
+    .psram_free = "PSRAM free",
+    .runtime = "Runtime",
+    .uptime = "Since start",
+    .uptime_fmt = "%u d %02u:%02u:%02u",
+    .last_reset = "Last restart",
+    .unknown = "unknown",
+    .reset_name = {
+        [WEB_RESET_UNKNOWN] = "unknown",
+        [WEB_RESET_POWERON] = "power on",
+        [WEB_RESET_EXT] = "reset pin",
+        [WEB_RESET_SW] = "by the firmware",
+        [WEB_RESET_PANIC] = "crash",
+        [WEB_RESET_WDT] = "watchdog",
+        [WEB_RESET_DEEPSLEEP] = "wake-up from deep sleep",
+        [WEB_RESET_BROWNOUT] = "voltage drop",
+        [WEB_RESET_USB] = "via USB",
+        [WEB_RESET_OTHER] = "other reason",
+    },
 };
 
 static const page_text_t *page_text(web_lang_t lang)
@@ -538,6 +624,26 @@ static bool append_head(char *buf, size_t len, size_t *pos, page_t page, bool sh
            append(buf, len, pos, "</nav></header><main>");
 }
 
+// Unterseiten der Status-Seite (Untermenü)
+typedef enum {
+    STATUS_OPERATION,   // Betrieb (/status)
+    STATUS_SYSTEM,      // System (/system)
+} status_page_t;
+
+// Kopf der Status-Seiten: Menü, Untermenü Betrieb | System (aktuelle markiert), Überschrift
+static bool append_status_head(char *buf, size_t len, size_t *pos, const web_page_info_t *info,
+                               status_page_t sub)
+{
+    const page_text_t *t = page_text(info->lang);
+    return append_head(buf, len, pos, PAGE_STATUS, !info->receiver_mode, info->lang,
+                       sub == STATUS_SYSTEM ? "/system" : "/status") &&
+           append(buf, len, pos,
+                  "<nav class=\"sub\"><a href=\"/status\"%s>%s</a><a href=\"/system\"%s>%s</a></nav>"
+                  "<h1>%s</h1>",
+                  sub == STATUS_OPERATION ? " class=\"cur\"" : "", t->status_operation,
+                  sub == STATUS_SYSTEM ? " class=\"cur\"" : "", t->status_system, t->status);
+}
+
 int web_status_page_render(char *buf, size_t len, const web_page_info_t *info)
 {
     if (buf == NULL || len == 0 || info == NULL) {
@@ -556,11 +662,11 @@ int web_status_page_render(char *buf, size_t len, const web_page_info_t *info)
     }
 
     size_t pos = 0;
-    bool ok = append_head(buf, len, &pos, PAGE_STATUS, !info->receiver_mode, info->lang, "/status") &&
+    bool ok = append_status_head(buf, len, &pos, info, STATUS_OPERATION) &&
               append(buf, len, &pos,
-                     "<h1>%s</h1><div class=\"card\"><dl>"
+                     "<div class=\"card\"><h2>%s</h2><dl>"
                      "<dt>%s</dt><dd>%s</dd><dt>IP</dt><dd>%s</dd><dt>Hostname</dt><dd>%s</dd>",
-                     t->status, t->mode,
+                     t->status_operation, t->mode,
                      info->client_mode ? t->mode_client
                                        : (info->receiver_mode ? t->mode_ap_receiver : t->mode_ap),
                      ip, hostname);
@@ -571,6 +677,106 @@ int web_status_page_render(char *buf, size_t len, const web_page_info_t *info)
         ok = append(buf, len, &pos, "<dt>%s</dt><dd>%s</dd>", t->version, version);
     }
     ok = ok && append(buf, len, &pos, "</dl></div></main></body></html>");
+    return ok ? (int)pos : -1;
+}
+
+// Bytes als Text: ganze MiB als "4 MiB", ab 1 KiB gerundet als "320 KiB", sonst "512 B"
+// (Einheiten sind in beiden Sprachen gleich)
+static void format_bytes(uint32_t bytes, char *out, size_t out_len)
+{
+    const uint32_t mib = 1024u * 1024u;
+    if (bytes >= mib && bytes % mib == 0) {
+        snprintf(out, out_len, "%lu MiB", (unsigned long)(bytes / mib));
+    } else if (bytes >= 1024u) {
+        snprintf(out, out_len, "%lu KiB", (unsigned long)((bytes + 512u) / 1024u));
+    } else {
+        snprintf(out, out_len, "%lu B", (unsigned long)bytes);
+    }
+}
+
+// Zeile <dt>label</dt><dd>Bytes</dd>; 0 Bytes = unbekannt
+static bool append_bytes_row(char *buf, size_t len, size_t *pos, const char *label,
+                             uint32_t bytes, const page_text_t *t)
+{
+    char text[24];
+    format_bytes(bytes, text, sizeof(text));
+    return append(buf, len, pos, "<dt>%s</dt><dd>%s</dd>", label, bytes != 0 ? text : t->unknown);
+}
+
+int web_system_page_render(char *buf, size_t len, const web_page_info_t *info)
+{
+    if (buf == NULL || len == 0 || info == NULL) {
+        return -1;
+    }
+    const page_text_t *t = page_text(info->lang);
+    static const web_system_info_t NONE = {0};
+    const web_system_info_t *sys = info->system != NULL ? info->system : &NONE;
+
+    // Texte kommen von ESP-IDF, trotzdem maskieren
+    char chip[48], idf[64];
+    if (!web_html_escape(sys->chip != NULL ? sys->chip : t->unknown, chip, sizeof(chip)) ||
+        !web_html_escape(sys->idf_version != NULL ? sys->idf_version : t->unknown, idf, sizeof(idf))) {
+        return -1;
+    }
+
+    size_t pos = 0;
+    bool ok = append_status_head(buf, len, &pos, info, STATUS_SYSTEM) &&
+              append(buf, len, &pos, "<div class=\"card\"><h2>%s</h2><dl><dt>%s</dt><dd>%s</dd>",
+                     t->chip, t->chip_model, chip);
+    // Revision MXX -> vM.X, nur mit bekanntem Chip
+    if (ok && sys->chip != NULL) {
+        ok = append(buf, len, &pos, "<dt>%s</dt><dd>v%u.%u</dd>", t->chip_revision,
+                    sys->revision / 100, sys->revision % 100);
+    }
+    if (ok) {
+        ok = sys->cores != 0
+             ? append(buf, len, &pos, "<dt>%s</dt><dd>%u</dd>", t->cpu_cores, sys->cores)
+             : append(buf, len, &pos, "<dt>%s</dt><dd>%s</dd>", t->cpu_cores, t->unknown);
+    }
+    if (ok) {
+        ok = sys->cpu_mhz != 0
+             ? append(buf, len, &pos, "<dt>%s</dt><dd>%u MHz</dd>", t->cpu_clock, sys->cpu_mhz)
+             : append(buf, len, &pos, "<dt>%s</dt><dd>%s</dd>", t->cpu_clock, t->unknown);
+    }
+    // Funk: vorhandene Funktionen mit Komma getrennt
+    if (ok) {
+        const char *radio[3];
+        size_t n = 0;
+        if (sys->wifi) {
+            radio[n++] = t->wifi;
+        }
+        if (sys->ble) {
+            radio[n++] = "Bluetooth LE";
+        }
+        if (sys->bt_classic) {
+            radio[n++] = "Bluetooth Classic";
+        }
+        ok = append(buf, len, &pos, "<dt>%s</dt><dd>", t->radio);
+        for (size_t i = 0; ok && i < n; i++) {
+            ok = append(buf, len, &pos, "%s%s", i > 0 ? ", " : "", radio[i]);
+        }
+        ok = ok && append(buf, len, &pos, "%s</dd>", n == 0 ? "-" : "");
+    }
+    ok = ok && append_bytes_row(buf, len, &pos, "Flash", sys->flash_bytes, t) &&
+         append(buf, len, &pos, "</dl></div><div class=\"card\"><h2>%s</h2><dl>", t->memory) &&
+         append_bytes_row(buf, len, &pos, t->ram_total, sys->ram_total, t) &&
+         append_bytes_row(buf, len, &pos, t->ram_free, sys->ram_free, t) &&
+         append_bytes_row(buf, len, &pos, t->ram_min_free, sys->ram_min_free, t) &&
+         append_bytes_row(buf, len, &pos, t->ram_largest, sys->ram_largest, t);
+    if (ok && sys->psram_total != 0) {
+        ok = append_bytes_row(buf, len, &pos, t->psram_total, sys->psram_total, t) &&
+             append_bytes_row(buf, len, &pos, t->psram_free, sys->psram_free, t);
+    }
+    // Laufzeit in Tagen, Stunden, Minuten, Sekunden
+    uint64_t up = sys->uptime_s;
+    web_reset_t reset = (unsigned)sys->reset < WEB_RESET_COUNT ? sys->reset : WEB_RESET_UNKNOWN;
+    ok = ok && append(buf, len, &pos, "</dl></div><div class=\"card\"><h2>%s</h2><dl><dt>%s</dt><dd>",
+                      t->runtime, t->uptime) &&
+         append(buf, len, &pos, t->uptime_fmt, (unsigned)(up / 86400), (unsigned)(up / 3600 % 24),
+                (unsigned)(up / 60 % 60), (unsigned)(up % 60)) &&
+         append(buf, len, &pos,
+                "</dd><dt>%s</dt><dd>%s</dd><dt>ESP-IDF</dt><dd>%s</dd></dl></div></main></body></html>",
+                t->last_reset, t->reset_name[reset], idf);
     return ok ? (int)pos : -1;
 }
 

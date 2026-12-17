@@ -163,6 +163,20 @@ static esp_err_t handle_get_status_page(httpd_req_t *req)
     return send_rendered(req, "200 OK", web_status_page_render, &info);
 }
 
+// System-Seite (Unterseite der Status-Seite), auch im Empfänger-Modus
+static esp_err_t handle_get_system_page(httpd_req_t *req)
+{
+    web_page_info_t info;
+    page_bufs_t bufs;
+    fill_page_info(req, &info, &bufs);
+    web_system_info_t sys = {0};
+    if (s_ctx.get_system != NULL) {
+        s_ctx.get_system(&sys);
+    }
+    info.system = &sys;
+    return send_rendered(req, "200 OK", web_system_page_render, &info);
+}
+
 static esp_err_t handle_get_colors_page(httpd_req_t *req);
 
 // Startseite: als WLAN-Client die Farben, als Access Point (auch Empfänger) die WLAN-Einstellungen
@@ -590,6 +604,7 @@ esp_err_t web_server_start(const web_server_ctx_t *ctx)
         {.uri = "/config", .method = HTTP_POST, .handler = handle_post_config},
         {.uri = "/colors", .method = HTTP_GET, .handler = handle_get_colors_page},
         {.uri = "/status", .method = HTTP_GET, .handler = handle_get_status_page},
+        {.uri = "/system", .method = HTTP_GET, .handler = handle_get_system_page},
         {.uri = "/style.css", .method = HTTP_GET, .handler = handle_get_style},
         {.uri = "/api/colors", .method = HTTP_GET, .handler = handle_get_api_colors},
         {.uri = "/api/colors", .method = HTTP_PUT, .handler = handle_put_api_colors},

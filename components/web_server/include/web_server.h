@@ -11,6 +11,7 @@
 #include "led_deco.h"
 #include "led_palette.h"
 #include "net_config.h"
+#include "web_form.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -35,12 +36,14 @@ typedef struct {
     const char *version;                       // Firmware-Version, muss gültig bleiben (NULL = unbekannt)
     led_deco_mode_t (*get_mode)(void);         // aktueller Lichtmodus (NULL = immer LED_DECO_SIGNAL)
     void (*set_mode)(led_deco_mode_t mode);    // Lichtmodus setzen, ohne Speichern (darf NULL sein)
+    void (*get_system)(web_system_info_t *out);  // Systemdaten für /system (NULL = unbekannt)
 } web_server_ctx_t;
 
 // Startet den HTTP-Server mit
 //   GET  /        Startseite: als WLAN-Client die Farben, sonst die WLAN-Einstellungen
 //   GET  /wifi, /ble, /espnow, /led   Unterseiten der Einstellungen
-//   GET  /status  Status-Seite
+//   GET  /status  Status-Seite, Unterseite Betrieb
+//   GET  /system  Status-Seite, Unterseite System (Chip, Speicher, Laufzeit)
 //   POST /config  Einstellungen prüfen, speichern, Neustart anstoßen
 //   GET  /colors       Farben-Seite
 //   GET  /style.css    gemeinsames Stylesheet (Cache-Control: max-age=3600)
