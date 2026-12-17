@@ -1,6 +1,6 @@
 # led_signal_basis
 
-Drives a WS2812B LED strip with an ESP32 (tested with an ESP32-C3 SuperMini and an ESP32 D1 mini; ESP32-C6 support is new and not yet tested on hardware), built with ESP-IDF v6.1.
+Drives a WS2812B LED strip with an ESP32 (tested with an ESP32-C3 SuperMini and an ESP32 D1 mini; ESP32-C6 support is new), built with ESP-IDF v6.1.
 
 Part of the LED signal project:
 
@@ -33,6 +33,7 @@ it over USB. Every release has two files per chip:
 |-------|---------------|-------------------------|
 | ESP32-C3 (e.g. SuperMini) | `led_signal_basis-<version>-esp32c3-full.bin` at `0x0` | `led_signal_basis-<version>-esp32c3-app.bin` at `0x10000` |
 | Classic ESP32 (e.g. D1 mini) | `led_signal_basis-<version>-esp32-full.bin` at `0x0` | `led_signal_basis-<version>-esp32-app.bin` at `0x10000` |
+| ESP32-C6 | `led_signal_basis-<version>-esp32c6-full.bin` at `0x0` | `led_signal_basis-<version>-esp32c6-app.bin` at `0x10000` |
 
 - **`-full.bin`** holds the bootloader, partition table and app in one file. It
   **erases all settings** (Wi-Fi, colors, Bluetooth name, ESP-NOW, LED pin;
@@ -69,13 +70,14 @@ esptool --chip esp32c3 --port /dev/ttyACM0 write-flash 0x0 led_signal_basis-<ver
 esptool --chip esp32c3 --port /dev/ttyACM0 write-flash 0x10000 led_signal_basis-<version>-esp32c3-app.bin
 ```
 
-For a classic ESP32, use `--chip esp32` and the `-esp32-` files. The port is
+For a classic ESP32, use `--chip esp32` and the `-esp32-` files, for an
+ESP32-C6 `--chip esp32c6` and the `-esp32c6-` files. The port is
 usually `/dev/ttyACM0` or `/dev/ttyUSB0` on Linux, `/dev/cu.usbmodem…` or
 `/dev/cu.usbserial…` on macOS and `COM3` (etc.) on Windows. With esptool older
 than v5, the command is `esptool.py … write_flash …`.
 
-By default the strip's data line goes to GPIO10 (ESP32-C3) or GPIO21 (classic
-ESP32); another pin can be set on the web site later (see [Hardware](#hardware)).
+By default the strip's data line goes to GPIO10 (ESP32-C3), GPIO1 (ESP32-C6) or
+GPIO21 (classic ESP32); another pin can be set on the web site later (see [Hardware](#hardware)).
 After the first install, the board opens its own access point and shows the
 password on the strip; [Access point](#access-point) explains how to set up
 your Wi-Fi from there.
@@ -93,7 +95,7 @@ The board restarts over and over after flashing `-app.bin`. The serial log
 
 In all cases, flash the matching `-full.bin` to `0x0`. This **erases all settings**.
 After that, updates with `-app.bin` work. The messages were observed on a classic
-ESP32; on the ESP32-C3 the wording can differ.
+ESP32; on the ESP32-C3 and ESP32-C6 the wording can differ.
 
 ## Network modes
 
@@ -622,9 +624,10 @@ version `2026.1` as example):
 ```sh
 git tag -a v2026.1 -m "Release 2026.1"
 
-# Build both chips; reconfigure reads the new tag. merge-bin writes merged-binary.bin
+# Build all chips; reconfigure reads the new tag. merge-bin writes merged-binary.bin
 idf.py reconfigure build merge-bin
 idf.py -B build_esp32 -D SDKCONFIG=sdkconfig.esp32 -D IDF_TARGET=esp32 reconfigure build merge-bin
+idf.py -B build_esp32c6 -D SDKCONFIG=sdkconfig.esp32c6 -D IDF_TARGET=esp32c6 reconfigure build merge-bin
 
 # Collect the files under the names used in "Install a release"
 V=2026.1; mkdir -p dist
@@ -632,6 +635,8 @@ cp build/merged-binary.bin        dist/led_signal_basis-$V-esp32c3-full.bin
 cp build/led_signal_basis.bin     dist/led_signal_basis-$V-esp32c3-app.bin
 cp build_esp32/merged-binary.bin  dist/led_signal_basis-$V-esp32-full.bin
 cp build_esp32/led_signal_basis.bin dist/led_signal_basis-$V-esp32-app.bin
+cp build_esp32c6/merged-binary.bin  dist/led_signal_basis-$V-esp32c6-full.bin
+cp build_esp32c6/led_signal_basis.bin dist/led_signal_basis-$V-esp32c6-app.bin
 # Guides without version in the name, so the links between them work
 cp build/docs/anleitung.pdf build/docs/user-guide.pdf dist/
 (cd dist && sha256sum *.bin *.pdf > SHA256SUMS)

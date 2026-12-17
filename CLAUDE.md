@@ -1,4 +1,4 @@
-# led_signal_basis (ESP32-C3 / ESP32)
+# led_signal_basis (ESP32-C3 / ESP32 / ESP32-C6)
 
 Firmware for a WS2812B LED signal lamp, built with ESP-IDF.
 
@@ -35,7 +35,7 @@ Firmware for a WS2812B LED signal lamp, built with ESP-IDF.
     (CMake ≥ 4.5 with ESP-IDF v6.1; harmless, the bootloader has no install step;
     not fixed in ESP-IDF v6.1.1, release/v6.1, release/v6.2 or master as of 2026-12-03)
 - Before every release: check whether these known warnings still appear
-  (`idf.py reconfigure build`, both chips). Remove any exception from this list
+  (`idf.py reconfigure build`, all chips: C3, ESP32, C6). Remove any exception from this list
   that no longer occurs.
 
 ## Rules for Claude
