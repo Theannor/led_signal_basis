@@ -4,3 +4,5 @@ CONFIG_IDF_TARGET="esp32"
 # Bluetooth-Controller nur für LE (spart RAM und Flash gegenüber Dual-Mode)
 CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y
 CONFIG_BTDM_CTRL_MODE_BTDM=n
+# Quarzfrequenz beim Start erkennen: es gibt ESP32-Boards mit 40 MHz und mit 26 MHz
+CONFIG_XTAL_FREQ_AUTO=y

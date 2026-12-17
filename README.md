@@ -470,7 +470,8 @@ the next restart (see [Bluetooth](#bluetooth)).
   (`partitions_singleapp_large.csv`; NVS keeps its place, so settings survive the switch)
 - WS2812B strip with 1–25 LEDs, GRB color order. By default 24 LEDs with data on
   GPIO10 (classic ESP32: GPIO21); pin and count can be changed on the web site
-- A classic ESP32 works too (separate build, see "Build and flash")
+- A classic ESP32 works too (separate build, see "Build and flash"); the firmware detects
+  the crystal frequency at startup, so boards with a 40 MHz or a 26 MHz crystal both work
 - The strip is powered over USB, so brightness is capped at 35/255
 - Optional: push button from GPIO4 to GND for the decoration mode (both chips)
 
