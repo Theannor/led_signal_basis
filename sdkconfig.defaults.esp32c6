@@ -1,0 +1,6 @@
+# Zusätze für den ESP32-C6 (gelesen zusätzlich zu sdkconfig.defaults)
+# Bauen: idf.py -B build_esp32c6 -D SDKCONFIG=sdkconfig.esp32c6 -D IDF_TARGET=esp32c6 build
+CONFIG_IDF_TARGET="esp32c6"
+# Auf Größe optimieren: mit WLAN 6 wird die App sonst zu groß für die
+# 1500-KB-Partition (mit -Og nur noch 1 % frei)
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y

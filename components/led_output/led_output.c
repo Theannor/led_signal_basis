@@ -117,7 +117,11 @@ esp_err_t led_output_park(int gpio)
         err = gpio_hold_en(gpio);
     }
     if (err == ESP_OK) {
+#if !SOC_GPIO_SUPPORT_HOLD_SINGLE_IO_IN_DSLP
+        // ESP32/C3: Halten im Deep Sleep zusätzlich global einschalten; beim C6
+        // gilt gpio_hold_en() schon für den Deep Sleep
         gpio_deep_sleep_hold_en();
+#endif
     } else {
         ESP_LOGE(TAG, "Datenleitung GPIO %d halten fehlgeschlagen: %s", gpio, esp_err_to_name(err));
     }

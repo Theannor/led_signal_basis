@@ -1,6 +1,6 @@
 # led_signal_basis
 
-Drives a WS2812B LED strip with an ESP32 (tested with an ESP32-C3 SuperMini and an ESP32 D1 mini), built with ESP-IDF v6.1.
+Drives a WS2812B LED strip with an ESP32 (tested with an ESP32-C3 SuperMini and an ESP32 D1 mini; ESP32-C6 support is new and not yet tested on hardware), built with ESP-IDF v6.1.
 
 Part of the LED signal project:
 
@@ -153,11 +153,11 @@ from a long press.
   cannot light up random LEDs. If the button is still held, the chip waits
   for the release, otherwise the low level would wake it at once.
 - **Short press while off:** wakes the chip (GPIO4 low-level wakeup, works on
-  both chips; the internal pull-up stays on in deep sleep). It boots normally
+  all chips; the internal pull-up stays on in deep sleep). It boots normally
   (reset reason deep sleep, so never into the decoration mode); the waking
   press does not count as a press. Note: the LEDs themselves still draw a
   little standby current from the 5 V supply in deep sleep, and with the
-  ESP32-C3's built-in USB the serial port disappears while asleep (wake the
+  built-in USB of the ESP32-C3 and ESP32-C6 the serial port disappears while asleep (wake the
   board before flashing).
 
 | # | Mode | Look |
@@ -272,8 +272,9 @@ and shows its own ESP-NOW MAC address, which is also listed on the Status page.
 The **LED-Strip** subpage sets the data pin and the number of LEDs. It is
 shown in every mode, also on ESP-NOW receivers. The pin is picked from a list
 of pins that are safe to use: ESP32-C3 GPIO 0, 1, 3, 5–7, 10 (no strapping, flash,
-USB or UART pins) and classic ESP32 GPIO 13, 14, 16–19, 21–23, 25–27, 32, 33.
-GPIO4 is reserved on both chips for a push button to GND (internal pull-up).
+USB or UART pins), ESP32-C6 GPIO 0–3, 6, 7, 18–23 (GPIO10, 11 and 14 are missing
+on some C6 packages) and classic ESP32 GPIO 13, 14, 16–19, 21–23, 25–27, 32, 33.
+GPIO4 is reserved on all chips for a push button to GND (internal pull-up).
 If the strip was set to GPIO4 by an older version, it falls back to the default pin.
 The number of LEDs is 1–25; more LEDs need more current than USB can supply.
 Both values take effect after the restart.
@@ -282,8 +283,8 @@ Spaces at the start or end of SSID and hostname are removed when saving
 (phone keyboards often add one). The password is saved exactly as typed.
 
 If the ESP cannot join the Wi-Fi, the serial log shows the reason, e.g.
-`wifi_sta: Getrennt, Grund 201: WLAN nicht gefunden`. The ESP32-C3 only
-supports 2.4 GHz networks.
+`wifi_sta: Getrennt, Grund 201: WLAN nicht gefunden`. The ESP32-C3 and
+ESP32-C6 only support 2.4 GHz networks.
 
 "Speichern und neu starten" saves the settings in flash (NVS) and restarts the
 ESP. The web site has no login yet: anyone on the same network can change it.
@@ -474,14 +475,17 @@ the next restart (see [Bluetooth](#bluetooth)).
 ## Hardware
 
 - ESP32-C3 (e.g. SuperMini) with built-in USB (`/dev/ttyACM0`), or a classic ESP32
-  (e.g. D1 mini, USB-serial chip, usually `/dev/ttyUSB0`); 4 MB flash, 1.5 MB app partition
+  (e.g. D1 mini, USB-serial chip, usually `/dev/ttyUSB0`), or an ESP32-C6 with built-in USB
+  (`/dev/ttyACM0`); 4 MB flash, 1.5 MB app partition
   (`partitions_singleapp_large.csv`; NVS keeps its place, so settings survive the switch)
 - WS2812B strip with 1–25 LEDs, GRB color order. By default 24 LEDs with data on
-  GPIO10 (classic ESP32: GPIO21); pin and count can be changed on the web site
+  GPIO10 (classic ESP32: GPIO21, ESP32-C6: GPIO1); pin and count can be changed on the web site
 - A classic ESP32 works too (separate build, see "Build and flash"); the firmware detects
   the crystal frequency at startup, so boards with a 40 MHz or a 26 MHz crystal both work
 - The strip is powered over USB, so brightness is capped at 35/255
-- Optional: push button from GPIO4 to GND for the decoration mode (both chips)
+- An ESP32-C6 works too (separate build, see "Build and flash"); it is built with size
+  optimization (`-Os`), because Wi-Fi 6 makes the app too large for the partition otherwise
+- Optional: push button from GPIO4 to GND for the decoration mode (all chips)
 
 All fixed settings (default pin and LED count, selectable pins, brightness, timeouts, AP channel, animation
 speed, default hostname, default Bluetooth name) are `#define`s at the top of `main/main.c`.
@@ -528,6 +532,14 @@ is. Extra settings are in `sdkconfig.defaults.esp32`. Don't use
 ```sh
 idf.py -B build_esp32 -D SDKCONFIG=sdkconfig.esp32 -D IDF_TARGET=esp32 build
 idf.py -B build_esp32 -D SDKCONFIG=sdkconfig.esp32 -p /dev/ttyACM0 flash
+```
+
+**ESP32-C6**: the same way, with its own build folder and sdkconfig; extra
+settings are in `sdkconfig.defaults.esp32c6`.
+
+```sh
+idf.py -B build_esp32c6 -D SDKCONFIG=sdkconfig.esp32c6 -D IDF_TARGET=esp32c6 build
+idf.py -B build_esp32c6 -D SDKCONFIG=sdkconfig.esp32c6 -p /dev/ttyACM0 flash
 ```
 
 ### User guides as PDF

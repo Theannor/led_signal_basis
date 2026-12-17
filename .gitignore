@@ -11,3 +11,6 @@ build_esp32/
 sdkconfig.esp32
 sdkconfig.esp32.old
 dist/
+build_esp32c6/
+sdkconfig.esp32c6
+sdkconfig.esp32c6.old

@@ -53,14 +53,23 @@
 // UART0 (1, 3), reine Eingänge (34..39) und Taster (4)
 #define LED_GPIO_ALLOWED    (G(13) | G(14) | G(16) | G(17) | G(18) | G(19) | G(21) | \
                              G(22) | G(23) | G(25) | G(26) | G(27) | G(32) | G(33))
+#elif CONFIG_IDF_TARGET_ESP32C6
+#define LED_GPIO_DEFAULT    1
+// ESP32-C6: ohne Strapping (4, 5, 8, 9, 15), USB (12, 13), UART0 (16, 17) und
+// Flash (24..30); 10, 11 fehlen bei Chips mit internem Flash (C6FH4), 14 bei
+// Chips ohne, daher auch nicht wählbar
+#define LED_GPIO_ALLOWED    (G(0) | G(1) | G(2) | G(3) | G(6) | G(7) | G(18) | G(19) | \
+                             G(20) | G(21) | G(22) | G(23))
 #else
 #define LED_GPIO_DEFAULT    10
 // ESP32-C3: ohne Strapping (2, 8, 9), Flash (12..17), USB (18, 19), UART0 (20, 21)
 // und Taster (4)
 #define LED_GPIO_ALLOWED    (G(0) | G(1) | G(3) | G(5) | G(6) | G(7) | G(10))
 #endif
-// Eingang für einen Taster nach GND (interner Pull-up), auf beiden Chips gleich;
-// GPIO4 ist dort weder Strapping- noch Flash-Pin und hat einen internen Pull-up
+// Eingang für einen Taster nach GND (interner Pull-up), auf allen Chips gleich;
+// GPIO4 ist beim ESP32 und ESP32-C3 weder Strapping- noch Flash-Pin. Beim ESP32-C6
+// ist er Strapping-Pin (MTMS), legt aber nur das SDIO-Timing fest: ein beim Start
+// gedrückter Taster schadet nicht
 #define BUTTON_GPIO         4
 #define LED_COUNT_DEFAULT   24  // Anzahl LEDs, wenn nichts gespeichert ist
 #define LED_MAX_BRIGHTNESS  35  // Obergrenze wegen USB-Versorgung (von 255)
