@@ -83,6 +83,20 @@
 #define EMBER_FLARE_MIN_MS      1000
 #define EMBER_FLARE_MAX_MS      1600
 
+// Silvesterrakete: steigt in einer zufälligen Gruppe zügig auf, leuchtet oben
+// rundherum in ihrer zufälligen Farbe auf, dann fällt die Farbe langsam nach
+// unten und wird dabei dunkler; nach einer zufälligen Pause die nächste
+#define ROCKET_RISE_COLOR      ((led_color_t){.r = 255, .g = 120, .b = 0})  // Aufstieg: Gelb-Orange
+#define ROCKET_RISE_STEP_MS    120    // Aufstieg: Zeit von einer LED zur nächsten
+#define ROCKET_RISE_TAIL_MS    400    // Schweif hinter dem Kopf
+#define ROCKET_FLASH_MS        100    // Aufleuchten oben (Einblenden)
+#define ROCKET_FALL_STEP_MS    350    // Fallen: Zeit von einer LED zur nächsten
+#define ROCKET_FALL_TAIL_MS    1200   // Nachleuchten hinter der fallenden Farbe
+#define ROCKET_FALL_END_LEVEL  90     // Helligkeit ganz unten (vor der Gammakurve; oben 255)
+#define ROCKET_PAUSE_MIN_MS    2000   // Pause bis zur nächsten Rakete
+#define ROCKET_PAUSE_MAX_MS    8000
+#define ROCKET_HUES            360    // Farbe: voll gesättigter Farbton 0..359
+
 // Gruppen
 #define DEFAULT_GROUPS     4
 
@@ -214,21 +228,99 @@ static uint8_t level_mul(uint8_t a, uint8_t b)
     return (uint8_t)(((uint32_t)a * b + 127) / 255);
 }
 
+// Lauflicht über eine LED, d = Zeit seit der Ankunft: blendet fade_ms lang bis
+// zur Ankunft ein (255) und klingt danach in tail_ms aus
+static uint8_t run_intensity(int32_t d, uint32_t fade_ms, uint32_t tail_ms)
+{
+    if (d < -(int32_t)fade_ms || d >= (int32_t)tail_ms) {
+        return 0;
+    }
+    if (d < 0) {
+        return (uint8_t)(((int32_t)fade_ms + d) * 255 / (int32_t)fade_ms);
+    }
+    return (uint8_t)(((int32_t)tail_ms - d) * 255 / (int32_t)tail_ms);
+}
+
 // Stärke der Flocke an LED k (0 = oberste, also die letzte im Strip)
 static uint8_t snow_intensity(uint32_t flake_ms, size_t k)
 {
     // Ankunft der Flocke an LED k; davor eine Schrittzeit lang Einblenden
     int32_t d = (int32_t)flake_ms - (int32_t)((k + 1) * SNOW_STEP_MS);
-    if (d < -SNOW_STEP_MS) {
-        return 0;
+    return run_intensity(d, SNOW_STEP_MS, SNOW_TAIL_MS);
+}
+
+// Anzahl LEDs der Gruppe g: die ersten (count % groups) Gruppen haben eine LED mehr
+static size_t group_length(const led_deco_t *d, size_t g)
+{
+    return d->count / d->groups + (g < d->count % d->groups ? 1 : 0);
+}
+
+// Neue Rakete: zufällige Gruppe (nur Gruppen mit LEDs), zufälliger Farbton
+static void rocket_launch(led_deco_t *d)
+{
+    size_t used = d->count < d->groups ? d->count : d->groups;
+    d->rocket_group = (uint8_t)(used > 0 ? d->rand_fn() % used : 0);
+    d->rocket_color = led_color_from_hue((uint16_t)(d->rand_fn() % ROCKET_HUES));
+    d->rocket_ms = 0;
+}
+
+// Dauer des Aufstiegs bis zur obersten LED der Raketengruppe
+static uint32_t rocket_rise_ms(const led_deco_t *d)
+{
+    return (uint32_t)group_length(d, d->rocket_group) * ROCKET_RISE_STEP_MS;
+}
+
+// Zählt weiter; ist die Farbe auch in der längsten Gruppe unten ausgeklungen,
+// folgt eine zufällige Pause und danach die nächste Rakete
+static void rocket_update(led_deco_t *d, uint32_t dt_ms)
+{
+    if (d->rocket_pause_ms > 0) {
+        if (d->rocket_pause_ms > dt_ms) {
+            d->rocket_pause_ms -= dt_ms;
+            return;
+        }
+        dt_ms -= d->rocket_pause_ms;
+        d->rocket_pause_ms = 0;
     }
-    if (d < 0) {
-        return (uint8_t)((SNOW_STEP_MS + d) * 255 / SNOW_STEP_MS);
+    d->rocket_ms += dt_ms;
+    size_t longest = group_length(d, 0);
+    uint32_t fall_ms = longest > 0 ? (uint32_t)(longest - 1) * ROCKET_FALL_STEP_MS : 0;
+    uint32_t end_ms = rocket_rise_ms(d) + ROCKET_FLASH_MS + fall_ms + ROCKET_FALL_TAIL_MS;
+    if (d->rocket_ms >= end_ms) {
+        d->rocket_pause_ms = rand_range(d, ROCKET_PAUSE_MIN_MS, ROCKET_PAUSE_MAX_MS);
+        rocket_launch(d);
     }
-    if (d < SNOW_TAIL_MS) {
-        return (uint8_t)((SNOW_TAIL_MS - d) * 255 / SNOW_TAIL_MS);
+}
+
+// Farbe der Rakete an LED i, skaliert auf brightness: der Aufstieg in
+// Gelb-Orange, das Aufleuchten und Fallen in der Farbe der Rakete; wo sich
+// beides überschneidet (oben in der Raketengruppe), gilt das hellere
+static led_color_t rocket_color_at(const led_deco_t *d, size_t i, uint8_t brightness)
+{
+    if (d->rocket_pause_ms > 0) {
+        return (led_color_t){0};
     }
-    return 0;
+    // Fallen: die oberste LED jeder Gruppe blendet nach dem Aufstieg in
+    // ROCKET_FLASH_MS ein, jede tiefere ROCKET_FALL_STEP_MS später; nach unten
+    // wird die Farbe dunkler bis ROCKET_FALL_END_LEVEL
+    size_t from_top = (size_t)d->length[i] - 1 - d->height[i];
+    int32_t since_top = (int32_t)d->rocket_ms - (int32_t)rocket_rise_ms(d);
+    int32_t arrive = (int32_t)(ROCKET_FLASH_MS + from_top * ROCKET_FALL_STEP_MS);
+    uint32_t fade = from_top == 0 ? ROCKET_FLASH_MS : ROCKET_FALL_STEP_MS;
+    uint8_t peak = 255;
+    if (d->length[i] > 1) {
+        peak = (uint8_t)(255 - from_top * (255 - ROCKET_FALL_END_LEVEL) / (d->length[i] - 1u));
+    }
+    uint8_t level = level_mul(run_intensity(since_top - arrive, fade, ROCKET_FALL_TAIL_MS), peak);
+    // Aufstieg: Kopf mit kurzem Schweif von unten nach oben
+    if (d->group[i] == d->rocket_group) {
+        int32_t rise = (int32_t)d->rocket_ms - (int32_t)((d->height[i] + 1u) * ROCKET_RISE_STEP_MS);
+        uint8_t head = run_intensity(rise, ROCKET_RISE_STEP_MS, ROCKET_RISE_TAIL_MS);
+        if (head > level) {
+            return dim(ROCKET_RISE_COLOR, led_level_perceived(head), brightness);
+        }
+    }
+    return dim(d->rocket_color, led_level_perceived(level), brightness);
 }
 
 size_t led_deco_group_count(size_t count)
@@ -276,6 +368,7 @@ static const char *const MODE_NAMES[LED_DECO_MODE_COUNT + 1] = {
     [LED_DECO_FADE] = "fade",
     [LED_DECO_SNOW] = "snow",
     [LED_DECO_EMBER] = "ember",
+    [LED_DECO_ROCKET] = "rocket",
     [LED_DECO_SIGNAL] = "signal",
 };
 
@@ -388,6 +481,11 @@ void led_deco_start(led_deco_t *d, led_deco_mode_t mode, size_t count, uint32_t 
     for (size_t i = 0; i < d->count; i++) {
         led_deco_position(d->count, i, &d->group[i], &d->height[i], &d->length[i]);
     }
+    // Rakete: die erste startet sofort
+    d->rocket_pause_ms = 0;
+    if (mode == LED_DECO_ROCKET) {
+        rocket_launch(d);
+    }
     for (size_t g = 0; g < d->groups; g++) {
         // Erste Ereignisse der Gruppen zeitlich verteilt
         switch (mode) {
@@ -486,9 +584,8 @@ void led_deco_update(led_deco_t *d, uint32_t dt_ms, uint8_t brightness, led_colo
     }
 
     case LED_DECO_SNOW: {
-        // Länge der Gruppe g: die ersten (count % groups) Gruppen haben eine LED mehr
         for (size_t g = 0; g < d->groups; g++) {
-            size_t len = count / d->groups + (g < count % d->groups ? 1 : 0);
+            size_t len = group_length(d, g);
             if (d->flake_pause_ms[g] > 0) {
                 d->flake_pause_ms[g] = d->flake_pause_ms[g] > dt_ms ? d->flake_pause_ms[g] - dt_ms : 0;
             } else {
@@ -510,6 +607,13 @@ void led_deco_update(led_deco_t *d, uint32_t dt_ms, uint8_t brightness, led_colo
         }
         break;
     }
+
+    case LED_DECO_ROCKET:
+        rocket_update(d, dt_ms);
+        for (size_t i = 0; i < count; i++) {
+            out[i] = rocket_color_at(d, i, brightness);
+        }
+        break;
 
     case LED_DECO_EMBER:
     default:

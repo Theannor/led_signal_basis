@@ -168,9 +168,10 @@ from a long press.
 | 4 | Red-gold-green | The tree slowly changes color: red → gold → green → gold → red, 20 s per step; the change climbs from the bottom to the top (5 s) |
 | 5 | Snowfall | Faint cool blue-white; in every strand a white flake with a soft tail falls from top to bottom (0.4 s per LED), then a pause of 3–9 s |
 | 6 | Embers | Red and orange glowing irregularly per strand, like a fireplace; brightest and most orange at the bottom; every 8–20 s a strand flares up to bright orange for about a second |
+| 7 | Fireworks rocket | For New Year's Eve: a rocket with a random fully saturated color rises quickly in yellow-orange in a random strand (120 ms per LED, short tail); at the top the top LEDs of all strands light up in its color within 0.1 s; then the color falls slowly down all strands (0.35 s per LED, 1.2 s afterglow) and gets darker towards the bottom; after a random pause of 2–8 s the next rocket starts |
 
-All modes use the same brightness cap (35/255) and change slowly; nothing
-blinks hard. The LEDs of one strand sit behind the same light channel, which
+All modes use the same brightness cap (35/255) and, except for the rocket,
+change slowly; nothing blinks hard. The LEDs of one strand sit behind the same light channel, which
 mixes their light, so candlelight and embers flicker per strand rather than
 per LED; otherwise the changes would cancel out in the channel. Brightness
 curves run through a gamma curve (`led_level_perceived`, level² / 255), so
@@ -185,7 +186,7 @@ If the LEDs do not divide evenly, the first strands get one LED more.
 
 ## Light modes over Wi-Fi, Bluetooth and ESP-NOW
 
-The same six decoration modes as with the push button can be chosen while
+The same seven decoration modes as with the push button can be chosen while
 Wi-Fi, Bluetooth and ESP-NOW keep running: on the **Lichtmodus** page
 (`/modes`), through the [REST API](#rest-api-light-mode) or over
 [Bluetooth](#bluetooth) (characteristic "Light mode").
@@ -307,7 +308,7 @@ curl http://led-signal-basis.local/api/mode
 curl -X PUT -H 'Content-Type: application/json' -d '{"mode":"snow"}' http://led-signal-basis.local/api/mode
 ```
 
-Names: `signal`, `candle`, `stars`, `string`, `fade`, `snow`, `ember`. An
+Names: `signal`, `candle`, `stars`, `string`, `fade`, `snow`, `ember`, `rocket`. An
 unknown name or wrong JSON gives `400` with an `error` text.
 
 ### REST API: version
@@ -351,7 +352,7 @@ Example: red and green = `FF 00 00 00 FF 00` (6 bytes).
 The value of the **"Light mode"** characteristic is the mode name as ASCII
 text without a terminating zero, the same names as in the
 [REST API](#rest-api-light-mode): `signal`, `candle`, `stars`, `string`,
-`fade`, `snow`, `ember` (e.g. `snow` = `73 6E 6F 77`).
+`fade`, `snow`, `ember`, `rocket` (e.g. `snow` = `73 6E 6F 77`).
 
 - **Write**: switches at once, nothing is saved (same as `PUT /api/mode`; it
   is forwarded to ESP-NOW receivers). An empty value or one longer than 6 bytes

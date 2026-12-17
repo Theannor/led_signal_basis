@@ -3,7 +3,7 @@
 [English version](user-guide.md)
 
 Ihre LED-Lampe ist vor allem eine stimmungsvolle Weihnachtsbeleuchtung: Auf
-Tastendruck leuchtet sie in sechs ruhigen Lichtmodi, ganz ohne Einrichtung.
+Tastendruck leuchtet sie in sieben Lichtmodi, ganz ohne Einrichtung.
 Wie das geht, steht in **Teil 1**.
 
 Möchten Sie die LED-Lampe zusätzlich mit Handy oder Laptop steuern (Farben
@@ -36,7 +36,7 @@ eingetragen haben.
 ### Lichtmodus wechseln
 
 Jeder weitere kurze Druck auf den Taster schaltet zum nächsten Lichtmodus.
-Nach dem sechsten kommt wieder der erste.
+Nach dem siebten kommt wieder der erste.
 
 | Nr. | Lichtmodus | So sieht es aus |
 |:----|:-----------|:----------------|
@@ -46,8 +46,9 @@ Nach dem sechsten kommt wieder der erste.
 | 4 | Rot-Gold-Grün | Der ganze Baum wechselt sehr langsam die Farbe; der Wechsel wandert von unten nach oben |
 | 5 | Schneefall | Schwaches, kühles Weißblau; in jedem LED-Strang fällt ab und zu eine weiße Flocke von oben nach unten |
 | 6 | Kaminglut | Rot und Orange glimmen unregelmäßig, unten am hellsten; ab und zu lodert ein Strang auf |
+| 7 | Silvesterrakete | Eine gelb-orange Rakete steigt zügig in einem LED-Strang auf, oben leuchtet es rundherum in einer zufälligen Farbe auf, dann fällt die Farbe langsam nach unten und wird dunkler; nach einer kurzen Pause startet die nächste |
 
-Alle Lichtmodi wechseln langsam und sanft; nichts blinkt hektisch.
+Bis auf die Silvesterrakete wechseln alle Lichtmodi langsam und sanft; nichts blinkt hektisch.
 
 ### Ausschalten und zurück zum normalen Betrieb
 

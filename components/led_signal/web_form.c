@@ -370,6 +370,7 @@ static const page_text_t TEXT_DE = {
         [LED_DECO_FADE] = "Rot-Gold-Grün",
         [LED_DECO_SNOW] = "Schneefall",
         [LED_DECO_EMBER] = "Kaminglut",
+        [LED_DECO_ROCKET] = "Silvesterrakete",
     },
     .mode_desc = {
         [LED_DECO_SIGNAL] = "Die Farben der Palette funkeln (normaler Betrieb).",
@@ -379,6 +380,8 @@ static const page_text_t TEXT_DE = {
         [LED_DECO_FADE] = "Langsamer Farbwechsel, der von unten nach oben steigt.",
         [LED_DECO_SNOW] = "In jedem Strang fällt eine weiße Flocke nach unten.",
         [LED_DECO_EMBER] = "Rot und Orange glimmen und lodern auf, unten am hellsten.",
+        [LED_DECO_ROCKET] = "Eine Rakete steigt auf und leuchtet oben rundherum bunt auf, "
+                            "und die Farbe fällt langsam nach unten.",
     },
     .js_mode_failed = "Umschalten fehlgeschlagen.",
 };
@@ -440,6 +443,7 @@ static const page_text_t TEXT_EN = {
         [LED_DECO_FADE] = "Red-gold-green",
         [LED_DECO_SNOW] = "Snowfall",
         [LED_DECO_EMBER] = "Embers",
+        [LED_DECO_ROCKET] = "Fireworks rocket",
     },
     .mode_desc = {
         [LED_DECO_SIGNAL] = "The palette colors twinkle (normal operation).",
@@ -449,6 +453,8 @@ static const page_text_t TEXT_EN = {
         [LED_DECO_FADE] = "Slow color change that climbs from the bottom to the top.",
         [LED_DECO_SNOW] = "In every strand a white flake falls down.",
         [LED_DECO_EMBER] = "Red and orange glowing and flaring up, brightest at the bottom.",
+        [LED_DECO_ROCKET] = "A rocket rises and bursts in color at the top all around, "
+                            "and the color slowly falls down.",
     },
     .js_mode_failed = "Switching failed.",
 };

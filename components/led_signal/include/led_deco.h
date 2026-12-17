@@ -27,6 +27,7 @@ typedef enum {
     LED_DECO_FADE,        // Rot-Gold-Grün: Farbwechsel steigt langsam von unten nach oben
     LED_DECO_SNOW,        // Schneefall: je Gruppe fällt eine weiße Flocke von oben nach unten
     LED_DECO_EMBER,       // Kaminglut: Rot und Orange glimmen je Gruppe, lodern auf, unten heller
+    LED_DECO_ROCKET,      // Silvesterrakete: steigt in einer Gruppe auf, leuchtet oben rundherum, Farbe fällt
     LED_DECO_MODE_COUNT
 } led_deco_mode_t;
 
@@ -78,6 +79,10 @@ typedef struct {
     led_deco_burst_t burst[LED_DECO_MAX_GROUPS];          // Kerze, Glut: Ereignis je Gruppe
     uint32_t flake_ms[LED_DECO_MAX_GROUPS];        // Schnee: Zeit seit Start der Flocke
     uint32_t flake_pause_ms[LED_DECO_MAX_GROUPS];  // Schnee: Restpause bis zur nächsten
+    uint8_t rocket_group;        // Rakete: Gruppe, in der sie aufsteigt
+    led_color_t rocket_color;    // Rakete: Farbe von Aufstieg und Aufleuchten
+    uint32_t rocket_ms;          // Rakete: Zeit seit dem Start
+    uint32_t rocket_pause_ms;    // Rakete: Restpause bis zum Start
 } led_deco_t;
 
 // true, wenn nach einem Software-Neustart die Markierung gesetzt ist
@@ -94,7 +99,7 @@ size_t led_deco_group_count(size_t count);
 void led_deco_position(size_t count, size_t index, uint8_t *group, uint8_t *height, uint8_t *length);
 
 // Name des Modus für die REST-API: "signal" (LED_DECO_SIGNAL), "candle", "stars",
-// "string", "fade", "snow", "ember"; NULL bei ungültigem Wert
+// "string", "fade", "snow", "ember", "rocket"; NULL bei ungültigem Wert
 const char *led_deco_mode_name(led_deco_mode_t mode);
 
 // Modus zum Namen (genau, Kleinbuchstaben), auch "signal". false bei unbekanntem Namen oder NULL.

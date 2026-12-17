@@ -3,7 +3,7 @@
 [Deutsche Version](anleitung.md)
 
 Your LED lamp is above all a cosy Christmas light: at the press of a button it
-glows in six calm light modes, with no setup at all. **Part 1** shows how.
+glows in seven light modes, with no setup at all. **Part 1** shows how.
 
 If you also want to control the lamp with a phone or laptop (choose colors,
 switch light modes in the browser), connect it to your home Wi-Fi once.
@@ -33,7 +33,7 @@ In this guide, **`<hostname>`** stands for the hostname you wrote down here.
 
 ### Change the light mode
 
-Every further short press switches to the next light mode. After the sixth,
+Every further short press switches to the next light mode. After the seventh,
 the first one comes again.
 
 | No. | Light mode | What it looks like |
@@ -44,8 +44,9 @@ the first one comes again.
 | 4 | Red-gold-green | The whole tree changes color very slowly; the change moves from the bottom to the top |
 | 5 | Snowfall | Faint, cool blue-white; in every LED strand a white flake falls from top to bottom now and then |
 | 6 | Embers | Red and orange glowing irregularly, brightest at the bottom; now and then a strand flares up |
+| 7 | Fireworks rocket | A yellow-orange rocket rises quickly in one LED strand, at the top everything lights up all around in a random color, then the color slowly falls down and gets darker; after a short pause the next one starts |
 
-All light modes change slowly and gently; nothing blinks hectically.
+Except for the fireworks rocket, all light modes change slowly and gently; nothing blinks hectically.
 
 ### Switch off and back to normal operation
 

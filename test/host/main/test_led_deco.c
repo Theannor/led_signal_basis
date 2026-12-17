@@ -68,14 +68,15 @@ static void test_next_cycles_through_all_modes(void)
 {
     TEST_ASSERT_EQUAL(LED_DECO_STARS, led_deco_next(LED_DECO_CANDLE));
     TEST_ASSERT_EQUAL(LED_DECO_EMBER, led_deco_next(LED_DECO_SNOW));
+    TEST_ASSERT_EQUAL(LED_DECO_ROCKET, led_deco_next(LED_DECO_EMBER));
     // Nach dem letzten wieder der erste
-    TEST_ASSERT_EQUAL(LED_DECO_CANDLE, led_deco_next(LED_DECO_EMBER));
+    TEST_ASSERT_EQUAL(LED_DECO_CANDLE, led_deco_next(LED_DECO_ROCKET));
     led_deco_mode_t mode = LED_DECO_CANDLE;
     for (int i = 0; i < LED_DECO_MODE_COUNT; i++) {
         mode = led_deco_next(mode);
     }
     TEST_ASSERT_EQUAL(LED_DECO_CANDLE, mode);
-    TEST_ASSERT_EQUAL(6, LED_DECO_MODE_COUNT);
+    TEST_ASSERT_EQUAL(7, LED_DECO_MODE_COUNT);
 }
 
 static void test_start_limits_count_and_mode(void)
@@ -248,6 +249,10 @@ static void test_brightness_limits_all_modes(void)
 static void test_all_modes_change_gently(void)
 {
     for (int mode = 0; mode < LED_DECO_MODE_COUNT; mode++) {
+        // Die Rakete steigt bewusst zügig auf und leuchtet oben schnell auf
+        if (mode == LED_DECO_ROCKET) {
+            continue;
+        }
         // Schnee: Flocke blendet je LED in 400 ms ein, Sterne blitzen in 350 ms
         // auf -> höchstens 20 Stufen je 30 ms
         assert_gentle((led_deco_mode_t)mode, 255, 20);
@@ -415,6 +420,176 @@ static void test_ember_flares_up(void)
     TEST_ASSERT_EQUAL_UINT32(8000, s_deco.burst[0].wait_ms);
 }
 
+// --- Silvesterrakete ---
+
+// Feste Zufallsfolge für die Rakete: Gruppe, Farbton, Pause, Gruppe, Farbton, ...
+static const uint32_t *s_seq;
+static size_t s_seq_len;
+static size_t s_seq_pos;
+static uint32_t seq_rand(void)
+{
+    uint32_t v = s_seq[s_seq_pos % s_seq_len];
+    s_seq_pos++;
+    return v;
+}
+
+static void use_seq(const uint32_t *seq, size_t len)
+{
+    s_seq = seq;
+    s_seq_len = len;
+    s_seq_pos = 0;
+}
+
+static void assert_dark_except(const bool *lit, size_t count)
+{
+    for (size_t i = 0; i < count; i++) {
+        if (!lit[i]) {
+            assert_color(0, 0, 0, s_out[i]);
+        }
+    }
+}
+
+// Aufstieg der Rakete in Gelb-Orange
+static const led_color_t ROCKET_RISE = {255, 120, 0};
+
+static void test_rocket_rises_in_random_group(void)
+{
+    // Gruppe 1 (läuft von oben nach unten: LED 5 unten, LED 3 oben), Farbton 120 = Grün
+    static const uint32_t seq[] = {1, 120};
+    use_seq(seq, 2);
+    // 12 LEDs: 4 Gruppen zu 3
+    led_deco_start(&s_deco, LED_DECO_ROCKET, 12, seq_rand);
+    led_deco_update(&s_deco, 0, 255, s_out);
+    for (int i = 0; i < 12; i++) {
+        assert_color(0, 0, 0, s_out[i]);
+    }
+    // Nach einem Schritt (120 ms) ist der Kopf voll an der untersten LED, in
+    // Gelb-Orange statt in der Farbe der Rakete
+    led_deco_update(&s_deco, 120, 255, s_out);
+    assert_same(ROCKET_RISE, s_out[5]);
+    bool lit[12] = {false};
+    lit[5] = true;
+    assert_dark_except(lit, 12);
+    // 60 ms später: Schweif unten (340 / 400 -> 216 -> Gammakurve 183), Kopf
+    // halb an der nächsten LED (127 -> 63), oben noch dunkel
+    led_deco_update(&s_deco, 60, 255, s_out);
+    assert_same(led_color_scale(ROCKET_RISE, 183), s_out[5]);
+    assert_same(led_color_scale(ROCKET_RISE, 63), s_out[4]);
+    lit[4] = true;
+    assert_dark_except(lit, 12);
+    // Oben angekommen (3 * 120 ms): oberste LED voll, die anderen Gruppen noch dunkel
+    led_deco_update(&s_deco, 180, 255, s_out);
+    assert_same(ROCKET_RISE, s_out[3]);
+    assert_color(0, 0, 0, s_out[2]);
+    assert_color(0, 0, 0, s_out[8]);
+    assert_color(0, 0, 0, s_out[9]);
+}
+
+static void test_rocket_bursts_at_top_all_around(void)
+{
+    // Zufall 0: Gruppe 0 (LED 0 unten, LED 2 oben), Farbton 0 = Rot
+    led_deco_start(&s_deco, LED_DECO_ROCKET, 12, zero_rand);
+    led_deco_update(&s_deco, 360, 255, s_out);  // oben angekommen
+    // Halb eingeblendet: oben in den anderen Gruppen 127 -> 63; in Gruppe 0
+    // ist der Schweif der Rakete noch heller
+    led_deco_update(&s_deco, 50, 255, s_out);
+    assert_same(led_color_scale(ROCKET_RISE, led_level_perceived(223)), s_out[2]);
+    assert_color(63, 0, 0, s_out[3]);
+    assert_color(63, 0, 0, s_out[8]);
+    assert_color(63, 0, 0, s_out[9]);
+    // Nach 0,1 s leuchtet oben rundherum alles voll, darunter (außer dem
+    // Schweif der Rakete in Gruppe 0) ist es dunkel
+    led_deco_update(&s_deco, 50, 255, s_out);
+    const int top[] = {2, 3, 8, 9};
+    for (int k = 0; k < 4; k++) {
+        assert_color(255, 0, 0, s_out[top[k]]);
+    }
+    const int below[] = {4, 5, 6, 7, 10, 11};
+    for (int k = 0; k < 6; k++) {
+        assert_color(0, 0, 0, s_out[below[k]]);
+    }
+}
+
+static void test_rocket_color_falls_and_darkens(void)
+{
+    led_deco_start(&s_deco, LED_DECO_ROCKET, 12, zero_rand);
+    // Oben voll 0,1 s nach dem Aufstieg (360 + 100 ms)
+    led_deco_update(&s_deco, 460, 255, s_out);
+    assert_color(255, 0, 0, s_out[9]);
+    // 0,35 s später voll an der mittleren LED, dunkler: 255 - 165 / 2 = 173
+    // -> Gammakurve 117; oben klingt es schon ab (180 -> 127)
+    led_deco_update(&s_deco, 350, 255, s_out);
+    assert_color(117, 0, 0, s_out[10]);
+    assert_color(127, 0, 0, s_out[9]);
+    assert_same(s_out[10], s_out[1]);
+    // Noch 0,35 s später unten am dunkelsten: 90 -> 32
+    led_deco_update(&s_deco, 350, 255, s_out);
+    assert_color(32, 0, 0, s_out[11]);
+    assert_color(32, 0, 0, s_out[0]);
+    assert_color(32, 0, 0, s_out[5]);
+    assert_color(32, 0, 0, s_out[6]);
+    TEST_ASSERT_LESS_THAN(s_out[10].r, s_out[11].r);
+}
+
+static void test_rocket_pauses_then_starts_again(void)
+{
+    // Gruppe 0, Rot; Pause 2000 + 3000 ms; dann Gruppe 2, Farbton 240 = Blau
+    static const uint32_t seq[] = {0, 0, 3000, 2, 240};
+    use_seq(seq, 5);
+    led_deco_start(&s_deco, LED_DECO_ROCKET, 12, seq_rand);
+    // Aufstieg 360 ms, Aufleuchten 100 ms, Fallen 2 * 350 ms, Nachleuchten 1200 ms
+    led_deco_update(&s_deco, 2359, 255, s_out);
+    TEST_ASSERT_EQUAL_UINT32(0, s_deco.rocket_pause_ms);
+    led_deco_update(&s_deco, 1, 255, s_out);
+    TEST_ASSERT_EQUAL_UINT32(5000, s_deco.rocket_pause_ms);
+    TEST_ASSERT_EQUAL_UINT8(2, s_deco.rocket_group);
+    for (int i = 0; i < 12; i++) {
+        assert_color(0, 0, 0, s_out[i]);
+    }
+    led_deco_update(&s_deco, 4999, 255, s_out);
+    for (int i = 0; i < 12; i++) {
+        assert_color(0, 0, 0, s_out[i]);
+    }
+    // Pause vorbei, ein Schritt später: Gruppe 2 beginnt bei LED 6 unten; oben
+    // leuchtet sie später in Blau auf
+    led_deco_update(&s_deco, 1, 255, s_out);
+    led_deco_update(&s_deco, 120, 255, s_out);
+    assert_same(ROCKET_RISE, s_out[6]);
+    assert_color(0, 0, 0, s_out[0]);
+    assert_color(0, 0, 255, s_deco.rocket_color);
+}
+
+static void test_rocket_varies_group_and_color(void)
+{
+    s_lcg = 42;
+    led_deco_start(&s_deco, LED_DECO_ROCKET, 24, lcg_rand);
+    bool groups[LED_DECO_MAX_GROUPS] = {false};
+    led_color_t first = s_deco.rocket_color;
+    bool other_color = false;
+    for (int step = 0; step < 20000; step++) {
+        led_deco_update(&s_deco, STEP_MS, 255, s_out);
+        TEST_ASSERT_LESS_THAN(s_deco.groups, s_deco.rocket_group);
+        groups[s_deco.rocket_group] = true;
+        led_color_t c = s_deco.rocket_color;
+        other_color |= c.r != first.r || c.g != first.g || c.b != first.b;
+    }
+    for (size_t g = 0; g < s_deco.groups; g++) {
+        TEST_ASSERT_TRUE(groups[g]);
+    }
+    TEST_ASSERT_TRUE(other_color);
+}
+
+static void test_rocket_fewer_leds_than_groups(void)
+{
+    // 2 LEDs, 4 Gruppen: die Rakete wählt nur Gruppen mit LEDs
+    static const uint32_t seq[] = {3, 0};
+    use_seq(seq, 2);
+    led_deco_start(&s_deco, LED_DECO_ROCKET, 2, seq_rand);
+    TEST_ASSERT_EQUAL_UINT8(1, s_deco.rocket_group);
+    led_deco_update(&s_deco, 120, 255, s_out);
+    assert_same(ROCKET_RISE, s_out[1]);
+}
+
 void run_led_deco_tests(void)
 {
     RUN_TEST(test_mix_ends_give_inputs);
@@ -439,4 +614,10 @@ void run_led_deco_tests(void)
     RUN_TEST(test_ember_glows_red_to_orange);
     RUN_TEST(test_ember_starts_dark_red);
     RUN_TEST(test_ember_flares_up);
+    RUN_TEST(test_rocket_rises_in_random_group);
+    RUN_TEST(test_rocket_bursts_at_top_all_around);
+    RUN_TEST(test_rocket_color_falls_and_darkens);
+    RUN_TEST(test_rocket_pauses_then_starts_again);
+    RUN_TEST(test_rocket_varies_group_and_color);
+    RUN_TEST(test_rocket_fewer_leds_than_groups);
 }

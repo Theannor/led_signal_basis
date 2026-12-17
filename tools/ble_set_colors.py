@@ -23,7 +23,7 @@ from bleak import BleakClient, BleakScanner
 PALETTE_CHR_UUID = "e5e16445-2813-4387-904d-6624f8aa0f03"
 MODE_CHR_UUID = "6504e676-fbfc-4052-9840-e1af0f75dc9e"
 # Namen wie bei /api/mode
-MODES = ["signal", "candle", "stars", "string", "fade", "snow", "ember"]
+MODES = ["signal", "candle", "stars", "string", "fade", "snow", "ember", "rocket"]
 PALETTE_MAX = 16
 SCAN_TIMEOUT_S = 10.0
 

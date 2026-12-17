@@ -51,7 +51,7 @@ typedef struct {
 //   POST /led          GPIO und Anzahl der LEDs prüfen, speichern, Neustart anstoßen
 //   GET  /api/version  Firmware-Version als {"version":"2026.1"}
 //   GET  /modes        Lichtmodus-Seite
-//   GET  /api/mode     Lichtmodus als {"mode":"signal"} (oder candle, stars, string, fade, snow, ember)
+//   GET  /api/mode     Lichtmodus als {"mode":"signal"} (oder candle, stars, string, fade, snow, ember, rocket)
 //   PUT  /api/mode     Lichtmodus im selben Format setzen (sofort, ohne Speichern)
 // Im Empfänger-Modus antworten /colors, PUT /api/colors, /modes und /api/mode mit 403.
 // Seiten und Fehlermeldungen kommen auf Deutsch oder Englisch: zuerst zählt das

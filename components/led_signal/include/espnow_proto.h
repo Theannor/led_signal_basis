@@ -14,7 +14,7 @@ extern "C" {
 
 // Paket: 'L' 'S', Version, Typ, Prüfsumme (4 Byte, little endian), danach bei
 // PALETTE die Farben im Binärformat (je Farbe R, G, B), bei MODE ein Byte
-// Lichtmodus (0 = Signal, 1..6 = Deko-Modus in der Reihenfolge von led_deco_mode_t)
+// Lichtmodus (0 = Signal, 1..7 = Deko-Modus in der Reihenfolge von led_deco_mode_t)
 #define ESPNOW_PROTO_VERSION     1
 #define ESPNOW_PROTO_HEADER_LEN  8
 #define ESPNOW_PROTO_MODE_LEN    (ESPNOW_PROTO_HEADER_LEN + 1)

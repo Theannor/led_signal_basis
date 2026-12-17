@@ -15,7 +15,7 @@ static int s_dummy_server;
 
 static void test_mode_names_round_trip(void)
 {
-    static const char *const names[] = {"candle", "stars", "string", "fade", "snow", "ember", "signal"};
+    static const char *const names[] = {"candle", "stars", "string", "fade", "snow", "ember", "rocket", "signal"};
     for (unsigned m = 0; m <= LED_DECO_SIGNAL; m++) {
         TEST_ASSERT_EQUAL_STRING(names[m], led_deco_mode_name((led_deco_mode_t)m));
         TEST_ASSERT_LESS_OR_EQUAL(LED_DECO_NAME_MAX, strlen(names[m]));
@@ -98,6 +98,7 @@ static void test_modes_page_german(void)
     TEST_ASSERT_NOT_NULL(strstr(s_page, "data-m=\"string\">Bunte Lichterkette"));
     TEST_ASSERT_NOT_NULL(strstr(s_page, "data-m=\"fade\">Rot-Gold-Grün"));
     TEST_ASSERT_NOT_NULL(strstr(s_page, "data-m=\"snow\">Schneefall"));
+    TEST_ASSERT_NOT_NULL(strstr(s_page, "data-m=\"rocket\">Silvesterrakete"));
     TEST_ASSERT_NOT_NULL(strstr(s_page, "fetch('/api/mode'"));
     TEST_ASSERT_NOT_NULL(strstr(s_page, "Umschalten fehlgeschlagen."));
     TEST_ASSERT_NOT_NULL(strstr(s_page, "schaltet zurück auf Signal"));
@@ -115,6 +116,7 @@ static void test_modes_page_english(void)
     TEST_ASSERT_NOT_NULL(strstr(s_page, "data-m=\"fade\">Red-gold-green"));
     TEST_ASSERT_NOT_NULL(strstr(s_page, "data-m=\"snow\">Snowfall"));
     TEST_ASSERT_NOT_NULL(strstr(s_page, "data-m=\"ember\">Embers"));
+    TEST_ASSERT_NOT_NULL(strstr(s_page, "data-m=\"rocket\">Fireworks rocket"));
     TEST_ASSERT_NOT_NULL(strstr(s_page, "Switching failed."));
     TEST_ASSERT_NOT_NULL(strstr(s_page, "switches back to Signal"));
     TEST_ASSERT_NULL(strstr(s_page, "Kerzenschein"));

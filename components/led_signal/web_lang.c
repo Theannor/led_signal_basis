@@ -35,7 +35,7 @@ static const char *const MSG_DE[WEB_MSG_COUNT] = {
                                STR(LED_PALETTE_MAX) " Farben.",
     [WEB_MSG_INTERNAL]       = "Interner Fehler.",
     [WEB_MSG_VERSION_INVALID] = "Version ungültig",
-    [WEB_MSG_MODE]           = "Erwartet {\"mode\":\"...\"} mit signal, candle, stars, string, fade, snow oder ember.",
+    [WEB_MSG_MODE]           = "Erwartet {\"mode\":\"...\"} mit signal, candle, stars, string, fade, snow, ember oder rocket.",
 };
 
 static const char *const MSG_EN[WEB_MSG_COUNT] = {
@@ -58,7 +58,7 @@ static const char *const MSG_EN[WEB_MSG_COUNT] = {
                                STR(LED_PALETTE_MAX) " colors.",
     [WEB_MSG_INTERNAL]       = "Internal error.",
     [WEB_MSG_VERSION_INVALID] = "Invalid version",
-    [WEB_MSG_MODE]           = "Expected {\"mode\":\"...\"} with signal, candle, stars, string, fade, snow or ember.",
+    [WEB_MSG_MODE]           = "Expected {\"mode\":\"...\"} with signal, candle, stars, string, fade, snow, ember or rocket.",
 };
 
 const char *web_lang_code(web_lang_t lang)
