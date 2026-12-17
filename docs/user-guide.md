@@ -47,11 +47,13 @@ the first one comes again.
 
 All light modes change slowly and gently; nothing blinks hectically.
 
-### Back to normal operation
+### Switch off and back to normal operation
 
-Unplug the USB cable briefly and plug it back in. The lamp does not remember
-the light mode: after plugging in it is always in normal operation, and the
-next press starts with Candlelight again.
+Hold the button for **3 seconds** until the LEDs go out: the lamp is off, even
+with the USB cable plugged in. A **short** press switches it on again. It does
+not remember the light mode: afterwards (as after unplugging the USB cable and
+plugging it back in) it is in normal operation, and the next press starts with
+Candlelight again.
 
 ### Good to know
 

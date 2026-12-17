@@ -13,13 +13,16 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_random.h"
+#include "esp_sleep.h"
 #include "esp_system.h"
 #include "nvs_flash.h"
+#include "soc/soc_caps.h"
 #include "ble_api.h"
 #include "ble_gatt.h"
 #include "ble_name_store.h"
 #include "button_debounce.h"
 #include "button_input.h"
+#include "button_press.h"
 #include "config_store.h"
 #include "espnow_config.h"
 #include "espnow_link.h"
@@ -112,6 +115,8 @@
 // Taster und Deko-Modus (ohne WLAN, Bluetooth und ESP-NOW)
 #define BUTTON_POLL_MS      10    // Takt der Taster-Abfrage
 #define BUTTON_DEBOUNCE_MS  40    // so lange muss der Taster stabil gedrückt sein
+#define BUTTON_LONG_MS      3000  // so lange gedrückt: ausschalten (Deep Sleep)
+#define POWER_OFF_STOP_MS   1000  // so lange höchstens warten, bis die Anzeige anhält
 #define BUTTON_TASK_STACK   2048
 #define BUTTON_TASK_PRIO    6     // über der Anzeige, damit kein Druck verloren geht
 #define DECO_PERIOD_MS      30    // Takt der Deko-Anzeige
@@ -121,14 +126,18 @@ _Static_assert(LED_COUNT_DEFAULT >= LED_CONFIG_COUNT_MIN && LED_COUNT_DEFAULT <=
                "LED_COUNT_DEFAULT außerhalb des erlaubten Bereichs");
 _Static_assert((LED_GPIO_ALLOWED & G(LED_GPIO_DEFAULT)) != 0, "LED_GPIO_DEFAULT nicht wählbar");
 _Static_assert((LED_GPIO_ALLOWED & G(BUTTON_GPIO)) == 0, "BUTTON_GPIO darf nicht als LED-Pin wählbar sein");
+_Static_assert((SOC_GPIO_HP_PERIPH_PD_SLEEP_WAKEABLE_MASK & (1ULL << BUTTON_GPIO)) != 0,
+               "BUTTON_GPIO kann den Chip nicht aus dem Deep Sleep wecken");
 
 static const char *TAG = "main";
 
 // Wunsch "nach dem Neustart in den Deko-Modus". Liegt im RTC-RAM: übersteht
 // nur einen Software-Neustart, beim Ausschalten ist er weg (nichts im Flash).
 static RTC_NOINIT_ATTR uint32_t s_deco_marker;
-static void (*s_on_button)(void);  // Aktion bei einem entprellten Tastendruck
+static void (*s_on_button)(void);  // Aktion bei einem kurzen Tastendruck
 static TaskHandle_t s_deco_task;   // Deko-Anzeige, wird je Tastendruck geweckt
+static TaskHandle_t s_button_task; // Taster-Abfrage, wartet beim Ausschalten auf die Anzeige
+static volatile bool s_power_off;  // Ausschalten läuft: Anzeige hält an
 
 static char s_ap_password[LED_PASSWORD_LEN + 1];
 static led_config_t s_led;  // GPIO und Anzahl der LEDs, beim Start geladen
@@ -319,6 +328,16 @@ static void sync_palette(led_palette_t *local, uint32_t *version)
     xSemaphoreGive(s_palette_lock);
 }
 
+// Von der Anzeige-Task (Normalbetrieb oder Deko) aufzurufen, bevor sie den
+// Strip beschreibt: hält sie beim Ausschalten an einer sicheren Stelle an
+static void stop_if_powering_off(void)
+{
+    if (s_power_off) {
+        xTaskNotifyGive(s_button_task);
+        vTaskSuspend(NULL);
+    }
+}
+
 // AP-Modus: ohne verbundenes Gerät Passwort zeigen (alle LEDs blinken die
 // Buchstaben nacheinander, in Gruppen), sonst Funkeln; nach der ersten Palette per Bluetooth immer Funkeln.
 // ESP-NOW-Empfänger: im Einstellungsfenster wie AP-Modus, danach blau
@@ -434,6 +453,7 @@ static void display_task(void *arg)
             }
         }
 
+        stop_if_powering_off();
         if (send) {
             esp_err_t err = led_output_show(colors, count);
             if (err != ESP_OK) {
@@ -463,16 +483,62 @@ static void schedule_restart(void)
     }
 }
 
-// Fragt den Taster ab, entprellt ihn und ruft je Druck s_on_button auf
+// Langer Tastendruck: LEDs aus, nach dem Loslassen in den Deep Sleep.
+// Ein kurzer Druck weckt den Chip, er startet dann ganz normal neu.
+static void power_off(button_debounce_t *button)
+{
+    ESP_LOGI(TAG, "Taster lang gedrückt: ausschalten (Deep Sleep)");
+    // Anzeige anhalten, damit sie die LEDs nicht wieder einschaltet
+    s_power_off = true;
+    TaskHandle_t display = s_deco_task != NULL ? s_deco_task : s_display_task;
+    if (display != NULL) {
+        xTaskNotifyGive(display);
+        if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(POWER_OFF_STOP_MS)) == 0) {
+            ESP_LOGW(TAG, "Anzeige hält nicht an, schalte trotzdem aus");
+        }
+    }
+    // Fehler sind schon geloggt; ausgeschaltet wird trotzdem
+    led_output_park(s_led.gpio);
+
+    // Erst nach dem Loslassen schlafen, sonst weckt der Taster sofort wieder
+    while (button->stable) {
+        vTaskDelay(pdMS_TO_TICKS(BUTTON_POLL_MS));
+        button_debounce_update(button, button_input_is_pressed(BUTTON_GPIO), now_ms(),
+                               BUTTON_DEBOUNCE_MS);
+    }
+
+    esp_err_t err = esp_sleep_enable_gpio_wakeup_on_hp_periph_powerdown(1ULL << BUTTON_GPIO,
+                                                                        ESP_GPIO_WAKEUP_GPIO_LOW);
+    if (err != ESP_OK) {
+        // Ohne Wecken käme der Chip nur per Reset zurück: lieber neu starten
+        ESP_LOGE(TAG, "Wecken per Taster nicht möglich (%s), starte neu", esp_err_to_name(err));
+        esp_restart();
+    }
+    ESP_LOGI(TAG, "Deep Sleep, kurzer Tastendruck weckt wieder");
+    esp_deep_sleep_start();
+}
+
+// Fragt den Taster ab und entprellt ihn: ein kurzer Druck ruft beim Loslassen
+// s_on_button auf, ein langer schaltet aus
 static void button_task(void *arg)
 {
     button_debounce_t button;
+    button_press_t press;
     button_debounce_init(&button, button_input_is_pressed(BUTTON_GPIO), now_ms());
+    button_press_init(&press, button.stable, now_ms());
     while (true) {
         vTaskDelay(pdMS_TO_TICKS(BUTTON_POLL_MS));
-        if (button_debounce_update(&button, button_input_is_pressed(BUTTON_GPIO), now_ms(),
-                                   BUTTON_DEBOUNCE_MS)) {
+        uint32_t now = now_ms();
+        button_debounce_update(&button, button_input_is_pressed(BUTTON_GPIO), now, BUTTON_DEBOUNCE_MS);
+        switch (button_press_update(&press, button.stable, now, BUTTON_LONG_MS)) {
+        case BUTTON_EVENT_SHORT:
             s_on_button();
+            break;
+        case BUTTON_EVENT_LONG:
+            power_off(&button);
+            break;
+        default:
+            break;
         }
     }
 }
@@ -482,7 +548,7 @@ static void start_button(void (*on_press)(void))
 {
     s_on_button = on_press;
     if (button_input_init(BUTTON_GPIO) != ESP_OK ||
-        xTaskCreate(button_task, "button", BUTTON_TASK_STACK, NULL, BUTTON_TASK_PRIO, NULL) != pdPASS) {
+        xTaskCreate(button_task, "button", BUTTON_TASK_STACK, NULL, BUTTON_TASK_PRIO, &s_button_task) != pdPASS) {
         ESP_LOGW(TAG, "Taster nicht verfügbar");
     }
 }
@@ -515,12 +581,15 @@ static void deco_task(void *arg)
         uint32_t now = now_ms();
         led_deco_update(&deco, now - last_ms, LED_MAX_BRIGHTNESS, colors);
         last_ms = now;
+        stop_if_powering_off();
         esp_err_t err = led_output_show(colors, s_led.count);
         if (err != ESP_OK) {
             ESP_LOGW(TAG, "Anzeige fehlgeschlagen: %s", esp_err_to_name(err));
         }
         // Wartet blockierend; jeder Tastendruck weckt vorzeitig
         uint32_t presses = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(DECO_PERIOD_MS));
+        // Beim Ausschalten weckt power_off die Task nur zum Anhalten: kein Tastendruck
+        stop_if_powering_off();
         if (presses > 0) {
             while (presses-- > 0) {
                 mode = led_deco_next(mode);
@@ -612,6 +681,11 @@ void app_main(void)
     ESP_ERROR_CHECK(led_store_load(&s_led, &led_defaults, LED_GPIO_ALLOWED));
     ESP_LOGI(TAG, "LED-Strip: GPIO %u, %u LEDs, max. Helligkeit %d/255",
              (unsigned)s_led.gpio, (unsigned)s_led.count, LED_MAX_BRIGHTNESS);
+    if (esp_reset_reason() == ESP_RST_DEEPSLEEP) {
+        ESP_LOGI(TAG, "Per Taster aus dem Deep Sleep geweckt");
+    }
+    // Nach dem Deep Sleep hält die Datenleitung evtl. noch low: freigeben
+    led_output_unpark(s_led.gpio);
 
     // Deko-Modus nur nach einem Software-Neustart mit gesetztem Wunsch;
     // gleich zurücksetzen, damit der nächste Neustart wieder normal läuft

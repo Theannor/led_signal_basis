@@ -136,14 +136,29 @@ search pulse) still show while off.
 A push button between GPIO4 and GND (no resistor needed, the internal pull-up
 is used) switches the lamp into a decoration mode, e.g. for a Christmas tree.
 The button is debounced in software (it must be pressed steadily for 40 ms).
+A short press counts when the button is released, so it can be told apart
+from a long press.
 
 - **First press** (normal operation): the board restarts without Wi-Fi,
   Bluetooth and ESP-NOW and starts with light mode 1. The request is kept in
   RTC memory only; nothing is written to flash.
 - **Every further press** switches to the next light mode; after the last
   one it starts again with mode 1.
-- **Back to normal operation:** switch the board off and on. The decoration
-  mode is not remembered.
+- **Back to normal operation:** switch the board off and on (power or
+  button, see below). The decoration mode is not remembered.
+- **Long press (3 s), in any mode:** switch off. The LEDs go dark at once;
+  after the button is released the chip goes into deep sleep. The display
+  task stops first, then the strip is cleared and released and its data line
+  is held low during deep sleep (`led_output_park`), so a floating line
+  cannot light up random LEDs. If the button is still held, the chip waits
+  for the release, otherwise the low level would wake it at once.
+- **Short press while off:** wakes the chip (GPIO4 low-level wakeup, works on
+  both chips; the internal pull-up stays on in deep sleep). It boots normally
+  (reset reason deep sleep, so never into the decoration mode); the waking
+  press does not count as a press. Note: the LEDs themselves still draw a
+  little standby current from the 5 V supply in deep sleep, and with the
+  ESP32-C3's built-in USB the serial port disappears while asleep (wake the
+  board before flashing).
 
 | # | Mode | Look |
 |---|------|------|
@@ -466,9 +481,9 @@ speed, default hostname, default Bluetooth name) are `#define`s at the top of `m
 | Path | Content |
 |------|---------|
 | `main/` | Application: settings, boot flow (client, AP or decoration mode), `display`, `deco` and `button` FreeRTOS tasks |
-| `components/led_signal/` | Hardware-independent logic: colors, rainbow and pulsing (`led_color.h`), twinkling (`led_twinkle.h`), decoration light modes and their names/JSON for the REST API (`led_deco.h`), button debouncing (`button_debounce.h`), color palette, its JSON and binary formats and checksum (`led_palette.h`), AP password (`led_password.h`), LED pin and count validation (`led_config.h`), Wi-Fi settings, AP SSID and Bluetooth name validation (`net_config.h`), form parsing and HTML pages (`web_form.h`), page language and messages in German and English (`web_lang.h`), ESP-NOW settings and MAC lists (`espnow_config.h`), ESP-NOW messages (`espnow_proto.h`), channel search (`espnow_scan.h`) |
+| `components/led_signal/` | Hardware-independent logic: colors, rainbow and pulsing (`led_color.h`), twinkling (`led_twinkle.h`), decoration light modes and their names/JSON for the REST API (`led_deco.h`), button debouncing (`button_debounce.h`), short and long presses (`button_press.h`), color palette, its JSON and binary formats and checksum (`led_palette.h`), AP password (`led_password.h`), LED pin and count validation (`led_config.h`), Wi-Fi settings, AP SSID and Bluetooth name validation (`net_config.h`), form parsing and HTML pages (`web_form.h`), page language and messages in German and English (`web_lang.h`), ESP-NOW settings and MAC lists (`espnow_config.h`), ESP-NOW messages (`espnow_proto.h`), channel search (`espnow_scan.h`) |
 | `components/button_input/` | Push button input: GPIO with internal pull-up, read the level (`button_input.h`) |
-| `components/led_output/` | Thin wrapper around the `espressif/led_strip` driver (SPI backend with DMA, so radio load does not cause flicker): `led_output_init()`, `led_output_show()` |
+| `components/led_output/` | Thin wrapper around the `espressif/led_strip` driver (SPI backend with DMA, so radio load does not cause flicker): `led_output_init()`, `led_output_show()`, and `led_output_park()` / `led_output_unpark()` to hold the data line low during deep sleep |
 | `components/password_store/` | Loads the AP password from NVS, or creates and saves a new one |
 | `components/config_store/` | Loads and saves the client Wi-Fi settings in NVS |
 | `components/palette_store/` | Loads and saves the color palette in NVS |
@@ -627,8 +642,9 @@ idf.py build && ./build/led_signal_host_test.elf
 The exit code is 0 when all tests pass.
 
 Mocks in `test/host/components/`: `led_strip`, `nvs_flash`, `mdns`,
-`esp_http_server`, `esp_driver_gpio` (only `gpio_config()` and `gpio_get_level()`
-from a reduced `driver/gpio.h`; the real header needs HAL headers that do not
+`esp_http_server`, `esp_driver_gpio` (only `gpio_config()`, `gpio_get_level()`,
+`gpio_set_level()`, `gpio_hold_en()`, `gpio_hold_dis()` and
+`gpio_deep_sleep_hold_en()` from a reduced `driver/gpio.h`; the real header needs HAL headers that do not
 exist for the Linux target) and `esp_wifi` (only `esp_wifi.h`, `esp_wifi_default.h` and `esp_now.h`;
 ESP-IDF's own Wi-Fi mock needs lwip, which does not build on the Linux host).
 `esp_event`, `esp_netif` and `http_parser` use ESP-IDF's mocks from

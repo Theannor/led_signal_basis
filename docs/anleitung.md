@@ -49,11 +49,13 @@ Nach dem sechsten kommt wieder der erste.
 
 Alle Lichtmodi wechseln langsam und sanft; nichts blinkt hektisch.
 
-### Zurück zum normalen Betrieb
+### Ausschalten und zurück zum normalen Betrieb
 
-Ziehen Sie das USB-Kabel kurz ab und stecken Sie es wieder ein. Die LED-Lampe
-merkt sich den Lichtmodus nicht: Nach dem Einstecken ist sie immer im normalen
-Betrieb, und der nächste Tastendruck beginnt wieder mit Kerzenschein.
+Halten Sie den Taster **3 Sekunden** gedrückt, bis die LEDs ausgehen: Die
+LED-Lampe ist aus, auch wenn das USB-Kabel steckt. Ein **kurzer** Druck schaltet
+sie wieder ein. Sie merkt sich den Lichtmodus nicht: Danach (wie nach Ab- und
+Wiedereinstecken des USB-Kabels) ist sie im normalen Betrieb, und der nächste
+Tastendruck beginnt wieder mit Kerzenschein.
 
 ### Gut zu wissen
 

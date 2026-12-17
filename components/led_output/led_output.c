@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Theannor
 #include "led_output.h"
+#include "driver/gpio.h"
 #include "esp_log.h"
 #include "led_strip.h"
 
@@ -77,5 +78,58 @@ esp_err_t led_output_deinit(void)
     esp_err_t err = led_strip_del(s_strip);
     s_strip = NULL;
     s_count = 0;
+    return err;
+}
+
+// Merkt sich den ersten Fehler
+static void keep_first(esp_err_t *first, esp_err_t err)
+{
+    if (*first == ESP_OK && err != ESP_OK) {
+        *first = err;
+    }
+}
+
+esp_err_t led_output_park(int gpio)
+{
+    esp_err_t first = ESP_OK;
+    if (s_strip != NULL) {
+        esp_err_t err = led_strip_clear(s_strip);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "LEDs ausschalten fehlgeschlagen: %s", esp_err_to_name(err));
+        }
+        keep_first(&first, err);
+        keep_first(&first, led_output_deinit());
+    }
+
+    // Datenleitung als Ausgang auf low und im Deep Sleep so halten
+    const gpio_config_t cfg = {
+        .pin_bit_mask = 1ULL << gpio,
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    esp_err_t err = gpio_config(&cfg);
+    if (err == ESP_OK) {
+        err = gpio_set_level(gpio, 0);
+    }
+    if (err == ESP_OK) {
+        err = gpio_hold_en(gpio);
+    }
+    if (err == ESP_OK) {
+        gpio_deep_sleep_hold_en();
+    } else {
+        ESP_LOGE(TAG, "Datenleitung GPIO %d halten fehlgeschlagen: %s", gpio, esp_err_to_name(err));
+    }
+    keep_first(&first, err);
+    return first;
+}
+
+esp_err_t led_output_unpark(int gpio)
+{
+    esp_err_t err = gpio_hold_dis(gpio);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Halten der Datenleitung GPIO %d lösen fehlgeschlagen: %s", gpio, esp_err_to_name(err));
+    }
     return err;
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Theannor
 #pragma once
-// Minimaler Ersatz für die Host-Tests: nur was button_input braucht,
+// Minimaler Ersatz für die Host-Tests: nur was button_input und led_output brauchen,
 // mit denselben Namen wie in ESP-IDF
 #include <stdint.h>
 #include "esp_err.h"
@@ -38,3 +38,7 @@ typedef struct {
 
 esp_err_t gpio_config(const gpio_config_t *pGPIOConfig);
 int gpio_get_level(gpio_num_t gpio_num);
+esp_err_t gpio_set_level(gpio_num_t gpio_num, uint32_t level);
+esp_err_t gpio_hold_en(gpio_num_t gpio_num);
+esp_err_t gpio_hold_dis(gpio_num_t gpio_num);
+void gpio_deep_sleep_hold_en(void);
